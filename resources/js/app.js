@@ -130,3 +130,20 @@ document.addEventListener('keydown', (event) => {
 });
 
 desktopQuery.addEventListener('change', () => setMobileSidebar(false));
+
+// A checkbox with data-disables="<input id>" disables that input while ticked.
+document.addEventListener('change', (event) => {
+    const checkbox = event.target.closest('[data-disables]');
+
+    if (!checkbox) {
+        return;
+    }
+
+    const input = document.getElementById(checkbox.dataset.disables);
+    input.disabled = checkbox.checked;
+    input.required = !checkbox.checked;
+
+    if (checkbox.checked) {
+        input.value = '';
+    }
+});

@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\CurrentBranchController;
 use App\Http\Controllers\Gym\DashboardController as GymDashboardController;
+use App\Http\Controllers\Gym\EnquiryController;
 use App\Http\Controllers\Gym\MemberController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +31,9 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('gym')->name('gym.')->middleware('role:gym_owner')->group(function () {
         Route::get('/', GymDashboardController::class)->name('dashboard');
+        Route::get('/enquiries', [EnquiryController::class, 'index'])->name('enquiries.index');
+        Route::get('/enquiries/create', [EnquiryController::class, 'create'])->name('enquiries.create');
+        Route::post('/enquiries', [EnquiryController::class, 'store'])->name('enquiries.store');
         Route::get('/members', [MemberController::class, 'index'])->name('members.index');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
         Route::put('/current-branch', [CurrentBranchController::class, 'update'])->name('current-branch.update');

@@ -79,6 +79,10 @@ class AdminPanel
             'notifications_link' => ['label' => 'View expiring memberships', 'url' => route('gym.members.index', ['status' => 'expiring'])],
             'navigation' => [
                 ['label' => 'Dashboard', 'icon' => 'home', 'url' => route('gym.dashboard'), 'active' => request()->routeIs('gym.dashboard')],
+                ['label' => 'Enquiry', 'icon' => 'chat', 'children' => [
+                    ['label' => 'Add Enquiry', 'url' => route('gym.enquiries.create'), 'active' => request()->routeIs('gym.enquiries.create')],
+                    ['label' => 'List Enquiries', 'url' => route('gym.enquiries.index'), 'active' => request()->routeIs('gym.enquiries.index')],
+                ]],
                 ['label' => 'Members', 'icon' => 'users', 'children' => [
                     ['label' => 'All Members', 'url' => route('gym.members.index'), 'active' => $onMembers && ! request()->filled('status')],
                     ['label' => 'Expiring Soon', 'url' => route('gym.members.index', ['status' => 'expiring']), 'active' => $onMembers && request('status') === 'expiring'],

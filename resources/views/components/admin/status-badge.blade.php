@@ -8,6 +8,12 @@
         'expiring' => 'bg-amber-50 text-amber-700 ring-amber-600/20',
         'expired' => 'bg-rose-50 text-rose-700 ring-rose-600/20',
         'closed' => 'bg-slate-100 text-slate-600 ring-slate-500/20',
+        'open' => 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
+        'converted' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+        'lost' => 'bg-slate-100 text-slate-600 ring-slate-500/20',
+        'hot' => 'bg-rose-50 text-rose-700 ring-rose-600/20',
+        'warm' => 'bg-amber-50 text-amber-700 ring-amber-600/20',
+        'cold' => 'bg-sky-50 text-sky-700 ring-sky-600/20',
     ];
 @endphp
 
