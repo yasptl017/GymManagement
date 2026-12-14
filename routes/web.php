@@ -57,6 +57,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/follow-ups/transfer', FollowUpTransferController::class)->name('follow-ups.transfer');
         Route::delete('/follow-ups', FollowUpBulkDeleteController::class)->name('follow-ups.destroy');
         Route::get('/members', [MemberController::class, 'index'])->name('members.index');
+        Route::get('/members/create', [MemberController::class, 'create'])->name('members.create');
+        Route::post('/members', [MemberController::class, 'store'])->name('members.store');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
         Route::put('/current-branch', [CurrentBranchController::class, 'update'])->name('current-branch.update');
     });

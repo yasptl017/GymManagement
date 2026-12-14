@@ -27,7 +27,7 @@ class Enquiry extends Model
         'customer_first_name', 'customer_last_name', 'customer_email', 'country_code', 'mobile', 'mobile_withheld',
         'alternate_country_code', 'alternate_mobile', 'guardian_mobile', 'date_of_birth', 'enquiry_date',
         'client_rep_id', 'gender', 'address_line_1', 'address_line_2', 'company_name', 'gst_number',
-        'aadhaar_number', 'pan_number', 'source_promotion', 'source_enquiry', 'primary_tag', 'secondary_tag',
+        'aadhaar_number', 'pan_number', 'reference_number', 'source_promotion', 'source_enquiry', 'primary_tag', 'secondary_tag',
         'assigned_trainer_id', 'followup_stage', 'remarks', 'referred_by_user_id', 'referred_member_code',
         'third_party_referral_name', 'employment_status', 'occupation', 'interested_in', 'city', 'state',
         'country', 'pincode', 'guardian_first_name', 'guardian_last_name', 'guardian_email', 'guardian_relation',
