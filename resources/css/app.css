@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* Admin panel state variants, driven by data attributes on <html>. */
+@custom-variant sidebar-collapsed (&:where([data-sidebar="collapsed"] *));
+@custom-variant sidebar-open (&:where([data-mobile-sidebar="open"] *));
+
+@layer components {
+    /* Expanded sidebar: submenus behave as an accordion. */
+    .sidebar-submenu {
+        display: none;
+    }
+
+    .sidebar-item[data-open] > .sidebar-submenu {
+        display: block;
+    }
+
+    .sidebar-tooltip {
+        display: none;
+    }
+
+    /* Collapsed sidebar (desktop only): submenus and labels become hover flyouts. */
+    @media (width >= 64rem) {
+        [data-sidebar="collapsed"] .sidebar-item > .sidebar-submenu,
+        [data-sidebar="collapsed"] .sidebar-item > .sidebar-tooltip {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 100%;
+            z-index: 50;
+            padding-left: 0.75rem;
+        }
+
+        [data-sidebar="collapsed"] .sidebar-item:is(:hover, :focus-within) > .sidebar-submenu,
+        [data-sidebar="collapsed"] .sidebar-item:is(:hover, :focus-within) > .sidebar-tooltip {
+            display: block;
+        }
+    }
+}
