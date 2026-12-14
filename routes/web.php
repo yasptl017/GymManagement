@@ -18,6 +18,7 @@ use App\Http\Controllers\Gym\FollowUpController;
 use App\Http\Controllers\Gym\FollowUpExportController;
 use App\Http\Controllers\Gym\FollowUpTransferController;
 use App\Http\Controllers\Gym\LookupController;
+use App\Http\Controllers\Gym\MemberBirthdayController;
 use App\Http\Controllers\Gym\MemberController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
@@ -63,6 +64,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/members', [MemberController::class, 'index'])->name('members.index');
         Route::get('/members/create', [MemberController::class, 'create'])->name('members.create');
         Route::get('/members/referrals', ClientReferralController::class)->name('members.referrals');
+        Route::get('/members/birthdays', [MemberBirthdayController::class, 'index'])->name('members.birthdays');
+        Route::get('/members/birthdays/export', [MemberBirthdayController::class, 'export'])->name('members.birthdays.export');
         Route::post('/members', [MemberController::class, 'store'])->name('members.store');
         Route::get('/members/quick-create', [MemberController::class, 'quickCreate'])->name('members.quick-create');
         Route::post('/members/quick', [MemberController::class, 'quickStore'])->name('members.quick-store');

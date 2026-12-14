@@ -453,10 +453,11 @@ document.addEventListener('click', (event) => {
     if (opener && dialog) {
         const form = dialog.querySelector('form');
         const selected = document.querySelectorAll('[data-select-row]:checked').length;
+        const [singular, plural] = (opener.dataset.whatsappNoun ?? 'enquiry,enquiries').split(',');
 
         form.elements.enquiry_id.value = opener.dataset.whatsappId ?? '';
         dialog.querySelector('[data-whatsapp-recipients]').textContent = opener.dataset.whatsappName
-            ?? `${selected} selected ${selected === 1 ? 'enquiry' : 'enquiries'}`;
+            ?? `${selected} selected ${selected === 1 ? singular : plural}`;
         dialog.querySelector('[data-whatsapp-notice]').hidden = true;
         closeAllDropdowns();
         dialog.showModal();

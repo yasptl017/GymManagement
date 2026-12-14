@@ -20,11 +20,12 @@ class EnquiryBulkActionController extends Controller
         $branchContext->gymOrFail();
 
         $validated = $request->validate([
-            'action' => ['required', Rule::in(['mark_tapped', 'deactivate', 'reactivate'])],
+            'action' => ['required', Rule::in(['mark_tapped', 'deactivate', 'reactivate', 'delete'])],
+            'subject' => ['nullable', Rule::in(['enquiry', 'member'])],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
         ], [
-            'ids.required' => 'Select at least one enquiry first.',
+            'ids.required' => 'Select at least one '.($request->input('subject') === 'member' ? 'member' : 'enquiry').' first.',
         ]);
 
         // Only ever touch enquiries from the owner's own branches.
@@ -36,14 +37,18 @@ class EnquiryBulkActionController extends Controller
             'mark_tapped' => $enquiries->update(['followup_stage' => 'tapped']),
             'deactivate' => $enquiries->active()->update(['deactivated_at' => now()]),
             'reactivate' => $enquiries->deactivated()->update(['deactivated_at' => null]),
+            'delete' => $enquiries->delete(),
         };
 
         $verb = match ($validated['action']) {
             'mark_tapped' => 'marked as tapped',
             'deactivate' => 'deactivated',
             'reactivate' => 'reactivated',
+            'delete' => 'deleted',
         };
 
-        return back()->with('status', $count.' '.Str::plural('enquiry', $count).' '.$verb.'.');
+        $subject = $validated['subject'] ?? 'enquiry';
+
+        return back()->with('status', $count.' '.Str::plural($subject, $count).' '.$verb.'.');
     }
 }

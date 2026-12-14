@@ -18,6 +18,7 @@ class EnquiryOptions
         'Follow up' => 'Hi {name}, just checking in from {gym}. Do you have any questions about our memberships? We are happy to help.',
         'Trial reminder' => 'Hi {name}, this is a reminder about your trial session at {gym}. Please carry comfortable clothes, shoes and a water bottle. See you soon!',
         'Special offer' => 'Hi {name}, {gym} has a special offer on memberships this week. Visit us or reply to this message to know more.',
+        'Birthday wishes' => 'Happy birthday {name}! Everyone at {gym} wishes you a healthy and happy year ahead. Come celebrate with a great workout!',
         'Missed you' => 'Hi {name}, we tried reaching you from {gym}. Please let us know a good time to call you back.',
     ];
 
