@@ -1,3 +1,5 @@
+@props(['panel'])
+
 @php
     $admin = auth()->user();
     $initials = collect(explode(' ', $admin->name))->map(fn (string $part): string => mb_substr($part, 0, 1))->take(2)->implode('');
@@ -15,9 +17,13 @@
             <x-admin.icon name="menu" class="size-6" />
         </button>
 
+        @if ($panel['branch_switcher'])
+            <x-admin.branch-switcher />
+        @endif
+
         {{-- Desktop search --}}
-        <form action="{{ route('admin.gyms.index') }}" method="GET" role="search" class="hidden flex-1 md:block md:max-w-md">
-            <label for="global-search" class="sr-only">Search gyms</label>
+        <form action="{{ $panel['search']['action'] }}" method="GET" role="search" class="hidden flex-1 md:block md:max-w-md">
+            <label for="global-search" class="sr-only">Search</label>
             <div class="relative">
                 <x-admin.icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -26,7 +32,7 @@
                     type="search"
                     name="search"
                     value="{{ request('search') }}"
-                    placeholder="Search gyms, owners, cities..."
+                    placeholder="{{ $panel['search']['placeholder'] }}"
                     class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-12 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 >
                 <kbd class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 text-[10px] font-medium text-slate-400 lg:block">Ctrl K</kbd>
@@ -47,19 +53,17 @@
                 <div data-dropdown-menu class="absolute right-0 mt-2 hidden w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border border-slate-200 bg-white shadow-lg">
                     <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                         <p class="text-sm font-semibold text-slate-900">Notifications</p>
-                        <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">2 new</span>
+                        <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">{{ count($panel['notifications']) }} new</span>
                     </div>
                     <ul class="divide-y divide-slate-100">
-                        <li class="px-4 py-3">
-                            <p class="text-sm text-slate-700"><span class="font-medium text-slate-900">FlexZone Studio</span> registered and awaits approval.</p>
-                            <p class="mt-0.5 text-xs text-slate-400">4 days ago</p>
-                        </li>
-                        <li class="px-4 py-3">
-                            <p class="text-sm text-slate-700"><span class="font-medium text-slate-900">Core Strength Gym</span> submitted documents.</p>
-                            <p class="mt-0.5 text-xs text-slate-400">1 month ago</p>
-                        </li>
+                        @foreach ($panel['notifications'] as $notification)
+                            <li class="px-4 py-3">
+                                <p class="text-sm text-slate-700"><span class="font-medium text-slate-900">{{ $notification['title'] }}</span> {{ $notification['body'] }}</p>
+                                <p class="mt-0.5 text-xs text-slate-400">{{ $notification['time'] }}</p>
+                            </li>
+                        @endforeach
                     </ul>
-                    <a href="{{ route('admin.gyms.index', ['status' => 'pending']) }}" class="block border-t border-slate-100 px-4 py-2.5 text-center text-sm font-medium text-indigo-600 hover:bg-slate-50">View pending approvals</a>
+                    <a href="{{ $panel['notifications_link']['url'] }}" class="block border-t border-slate-100 px-4 py-2.5 text-center text-sm font-medium text-indigo-600 hover:bg-slate-50">{{ $panel['notifications_link']['label'] }}</a>
                 </div>
             </div>
 
@@ -69,6 +73,7 @@
                     <span class="flex size-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">{{ $initials }}</span>
                     <span class="hidden text-left sm:block">
                         <span class="block text-sm font-medium text-slate-900">{{ $admin->name }}</span>
+                        <span class="block text-xs text-slate-500">{{ $admin->role->label() }}</span>
                     </span>
                     <x-admin.icon name="chevron-down" class="hidden size-4 text-slate-400 sm:block" />
                 </button>
@@ -101,15 +106,15 @@
 
     {{-- Mobile search --}}
     <div data-mobile-search class="hidden border-t border-slate-200 px-4 py-3 md:hidden">
-        <form action="{{ route('admin.gyms.index') }}" method="GET" role="search" class="relative">
-            <label for="mobile-search" class="sr-only">Search gyms</label>
+        <form action="{{ $panel['search']['action'] }}" method="GET" role="search" class="relative">
+            <label for="mobile-search" class="sr-only">Search</label>
             <x-admin.icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
             <input
                 id="mobile-search"
                 type="search"
                 name="search"
                 value="{{ request('search') }}"
-                placeholder="Search gyms, owners, cities..."
+                placeholder="{{ $panel['search']['placeholder'] }}"
                 class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             >
         </form>

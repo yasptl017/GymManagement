@@ -1,56 +1,4 @@
-@php
-    /** @var array<int, array{label: string, icon: string, url?: string, active?: bool, children?: array<int, array{label: string, url: string, active: bool}>}> $navigation */
-    $navigation = [
-        [
-            'label' => 'Dashboard',
-            'icon' => 'home',
-            'url' => route('admin.dashboard'),
-            'active' => request()->routeIs('admin.dashboard'),
-        ],
-        [
-            'label' => 'Gyms & Centers',
-            'icon' => 'building',
-            'children' => [
-                ['label' => 'All Registrations', 'url' => route('admin.gyms.index'), 'active' => request()->routeIs('admin.gyms.index') && ! request()->filled('status')],
-                ['label' => 'Active', 'url' => route('admin.gyms.index', ['status' => 'active']), 'active' => request()->routeIs('admin.gyms.index') && request('status') === 'active'],
-                ['label' => 'Pending Approvals', 'url' => route('admin.gyms.index', ['status' => 'pending']), 'active' => request()->routeIs('admin.gyms.index') && request('status') === 'pending'],
-                ['label' => 'Suspended', 'url' => route('admin.gyms.index', ['status' => 'suspended']), 'active' => request()->routeIs('admin.gyms.index') && request('status') === 'suspended'],
-            ],
-        ],
-        [
-            'label' => 'Subscriptions',
-            'icon' => 'credit-card',
-            'children' => [
-                ['label' => 'Plans', 'url' => '#', 'active' => false],
-                ['label' => 'Invoices', 'url' => '#', 'active' => false],
-                ['label' => 'Payments', 'url' => '#', 'active' => false],
-            ],
-        ],
-        [
-            'label' => 'Reports',
-            'icon' => 'chart',
-            'children' => [
-                ['label' => 'Revenue', 'url' => '#', 'active' => false],
-                ['label' => 'Gym Growth', 'url' => '#', 'active' => false],
-                ['label' => 'Member Activity', 'url' => '#', 'active' => false],
-            ],
-        ],
-        [
-            'label' => 'Users & Roles',
-            'icon' => 'shield',
-            'children' => [
-                ['label' => 'Administrators', 'url' => '#', 'active' => false],
-                ['label' => 'Roles & Permissions', 'url' => '#', 'active' => false],
-            ],
-        ],
-        [
-            'label' => 'Settings',
-            'icon' => 'settings',
-            'url' => '#',
-            'active' => false,
-        ],
-    ];
-@endphp
+@props(['panel'])
 
 {{-- Mobile backdrop --}}
 <div data-sidebar-close class="fixed inset-0 z-30 hidden bg-slate-900/40 backdrop-blur-sm sidebar-open:max-lg:block"></div>
@@ -62,13 +10,15 @@
 >
     {{-- Brand --}}
     <div class="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 px-5 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
-        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
-            <x-admin.icon name="dumbbell" class="size-5" stroke-width="2.25" />
-        </span>
-        <div class="min-w-0 lg:sidebar-collapsed:hidden">
-            <p class="truncate text-sm font-semibold text-slate-900">{{ config('app.name') }}</p>
-            <p class="truncate text-xs text-slate-500">Super Admin</p>
-        </div>
+        <a href="{{ $panel['home'] }}" class="flex min-w-0 items-center gap-3">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+                <x-admin.icon name="dumbbell" class="size-5" stroke-width="2.25" />
+            </span>
+            <div class="min-w-0 lg:sidebar-collapsed:hidden">
+                <p class="truncate text-sm font-semibold text-slate-900">{{ config('app.name') }}</p>
+                <p class="truncate text-xs text-slate-500">{{ $panel['subtitle'] }}</p>
+            </div>
+        </a>
         <button type="button" data-sidebar-close class="ml-auto rounded-md p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close sidebar">
             <x-admin.icon name="x" />
         </button>
@@ -79,7 +29,7 @@
         <p class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400 lg:sidebar-collapsed:hidden">Menu</p>
 
         <ul class="flex flex-col gap-1">
-            @foreach ($navigation as $item)
+            @foreach ($panel['navigation'] as $item)
                 @php
                     $hasChildren = isset($item['children']);
                     $isActive = $hasChildren ? collect($item['children'])->contains('active', true) : $item['active'];

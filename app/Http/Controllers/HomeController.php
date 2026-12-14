@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,6 +16,10 @@ class HomeController extends Controller
     {
         if ($request->user()->isSuperAdmin()) {
             return redirect()->route('admin.dashboard');
+        }
+
+        if ($request->user()->hasRole(UserRole::GymOwner) && $request->user()->gym()->exists()) {
+            return redirect()->route('gym.dashboard');
         }
 
         return view('home', ['user' => $request->user()]);
