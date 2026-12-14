@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\GymController as AdminGymController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Gym\BranchController;
+use App\Http\Controllers\Gym\ClientReferralController;
 use App\Http\Controllers\Gym\CurrentBranchController;
 use App\Http\Controllers\Gym\DashboardController as GymDashboardController;
 use App\Http\Controllers\Gym\EnquiryAnalysisController;
@@ -61,6 +62,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/lookups/members', [LookupController::class, 'members'])->name('lookups.members');
         Route::get('/members', [MemberController::class, 'index'])->name('members.index');
         Route::get('/members/create', [MemberController::class, 'create'])->name('members.create');
+        Route::get('/members/referrals', ClientReferralController::class)->name('members.referrals');
         Route::post('/members', [MemberController::class, 'store'])->name('members.store');
         Route::get('/members/quick-create', [MemberController::class, 'quickCreate'])->name('members.quick-create');
         Route::post('/members/quick', [MemberController::class, 'quickStore'])->name('members.quick-store');

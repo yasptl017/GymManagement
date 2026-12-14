@@ -67,6 +67,33 @@ class Enquiry extends Model
     }
 
     /**
+     * Who referred this client: a staff member, a member code or a third party.
+     *
+     * @return Attribute<array{type: string, name: string}|null, never>
+     */
+    protected function referralFrom(): Attribute
+    {
+        return Attribute::get(fn (): ?array => match (true) {
+            $this->referred_by_user_id !== null => ['type' => 'Staff', 'name' => $this->referredBy?->name ?? 'Former staff'],
+            filled($this->referred_member_code) => ['type' => 'Member', 'name' => $this->referred_member_code],
+            filled($this->third_party_referral_name) => ['type' => 'Third Party', 'name' => $this->third_party_referral_name],
+            default => null,
+        });
+    }
+
+    /**
+     * The address on one line, skipping empty parts.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function fullAddress(): Attribute
+    {
+        return Attribute::get(fn (): ?string => collect([$this->address_line_1, $this->address_line_2, $this->city, $this->state, $this->pincode])
+            ->filter(fn (?string $part): bool => filled($part))
+            ->implode(', ') ?: null);
+    }
+
+    /**
      * The enquiry's reference code, e.g. ENQ-000042.
      *
      * @return Attribute<string, never>
@@ -122,6 +149,20 @@ class Enquiry extends Model
     protected function deactivated(Builder $query): void
     {
         $query->whereNotNull('deactivated_at');
+    }
+
+    /**
+     * Clients referred by a staff member, a member or a third party.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function referred(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereNotNull('referred_by_user_id')
+            ->orWhere(fn (Builder $query) => $query->whereNotNull('referred_member_code')->where('referred_member_code', '!=', ''))
+            ->orWhere(fn (Builder $query) => $query->whereNotNull('third_party_referral_name')->where('third_party_referral_name', '!=', '')));
     }
 
     /**

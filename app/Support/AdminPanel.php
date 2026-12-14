@@ -91,6 +91,7 @@ class AdminPanel
                     ['label' => 'Expired', 'url' => route('gym.members.index', ['status' => 'expired']), 'active' => $onMembers && request('status') === 'expired'],
                     ['label' => 'Add Member', 'url' => route('gym.members.create'), 'active' => request()->routeIs('gym.members.create')],
                     ['label' => 'Quick Member', 'url' => route('gym.members.quick-create'), 'active' => request()->routeIs('gym.members.quick-create')],
+                    ['label' => 'Client Referrals', 'url' => route('gym.members.referrals'), 'active' => request()->routeIs('gym.members.referrals')],
                 ]],
                 ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => self::placeholders(['Plans', 'Renewals', 'Freeze Requests'])],
                 ['label' => 'Trainers & Staff', 'icon' => 'shield', 'children' => self::placeholders(['Trainers', 'Staff', 'Staff Attendance'])],
