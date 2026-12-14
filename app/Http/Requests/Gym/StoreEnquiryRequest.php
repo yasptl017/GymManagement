@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Gym;
 
+use App\Http\Requests\Gym\Concerns\ValidatesFollowUp;
 use App\Support\BranchContext;
 use App\Support\EnquiryOptions;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -10,14 +11,18 @@ use Illuminate\Validation\Rule;
 
 class StoreEnquiryRequest extends FormRequest
 {
-    private const string PHONE_PATTERN = '/^\+?[0-9]{10,15}$/';
+    use ValidatesFollowUp;
+
+    private const string NAME_PATTERN = '/^[\pL\s.\'-]+$/u';
+
+    private const string COUNTRY_CODE_PATTERN = '/^\+[0-9]{1,4}$/';
 
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
-        return app(BranchContext::class)->gym() !== null;
+        return $this->branchContext()->gym() !== null;
     }
 
     /**
@@ -25,12 +30,15 @@ class StoreEnquiryRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $this->prepareFollowUpForValidation();
+
         $this->merge([
             'mobile_withheld' => $this->boolean('mobile_withheld'),
-            'next_followup_date' => $this->input('next_followup_date') ?: today()->toDateString(),
-            'gst_number' => $this->filled('gst_number') ? strtoupper(trim($this->string('gst_number'))) : null,
-            'pan_number' => $this->filled('pan_number') ? strtoupper(trim($this->string('pan_number'))) : null,
-            'aadhaar_number' => $this->filled('aadhaar_number') ? preg_replace('/\s+/', '', $this->string('aadhaar_number')) : null,
+            'country_code' => $this->normaliseCountryCode($this->input('country_code')),
+            'alternate_country_code' => $this->normaliseCountryCode($this->input('alternate_country_code')),
+            'gst_number' => $this->upperOrNull('gst_number'),
+            'pan_number' => $this->upperOrNull('pan_number'),
+            'aadhaar_number' => $this->filled('aadhaar_number') ? preg_replace('/\D+/', '', $this->string('aadhaar_number')) : null,
         ]);
     }
 
@@ -41,24 +49,43 @@ class StoreEnquiryRequest extends FormRequest
      */
     public function rules(): array
     {
-        $gymId = app(BranchContext::class)->gym()?->id;
+        return [
+            ...$this->enquiryRules(),
+            ...$this->followUpRules(EnquiryOptions::INITIAL_FOLLOW_UP_TYPES),
+        ];
+    }
+
+    /**
+     * Rules for the enquiry's own fields.
+     *
+     * @return array<string, array<mixed>>
+     */
+    protected function enquiryRules(): array
+    {
+        $gymId = $this->branchContext()->gym()?->id;
+        $employeeIds = $this->branchContext()->employees()->pluck('id')->all();
+        $trainerIds = $this->branchContext()->trainers()->pluck('id')->all();
 
         return [
             'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('gym_id', $gymId)],
 
             // Basic information
-            'customer_name' => ['required', 'string', 'max:255'],
-            'customer_email' => ['nullable', 'email', 'max:255'],
+            'customer_first_name' => ['required', 'string', 'max:200', 'regex:'.self::NAME_PATTERN],
+            'customer_last_name' => ['nullable', 'string', 'max:200', 'regex:'.self::NAME_PATTERN],
+            'customer_email' => ['nullable', 'email', 'max:200'],
             'mobile_withheld' => ['boolean'],
-            'mobile' => ['exclude_if:mobile_withheld,true', 'required', 'regex:'.self::PHONE_PATTERN],
-            'alternate_mobile' => ['nullable', 'regex:'.self::PHONE_PATTERN],
-            'guardian_mobile' => ['nullable', 'regex:'.self::PHONE_PATTERN],
+            'country_code' => ['required', 'regex:'.self::COUNTRY_CODE_PATTERN],
+            'mobile' => ['exclude_if:mobile_withheld,true', 'required', 'digits:10'],
+            'alternate_country_code' => ['required', 'regex:'.self::COUNTRY_CODE_PATTERN],
+            'alternate_mobile' => [Rule::requiredIf($this->boolean('mobile_withheld')), 'nullable', 'digits:10'],
+            'guardian_mobile' => ['nullable', 'digits:10'],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'enquiry_date' => ['required', 'date', 'before_or_equal:today'],
-            'client_rep' => ['required', 'string', 'max:255'],
+            'client_rep_id' => ['required', 'integer', Rule::in($employeeIds)],
             'gender' => ['required', Rule::in(EnquiryOptions::keys('gender'))],
-            'address' => ['nullable', 'string', 'max:1000'],
-            'company_name' => ['nullable', 'string', 'max:255'],
+            'address_line_1' => ['nullable', 'string', 'max:200'],
+            'address_line_2' => ['nullable', 'string', 'max:200'],
+            'company_name' => ['nullable', 'string', 'max:200'],
             'gst_number' => ['nullable', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/'],
             'aadhaar_number' => ['nullable', 'regex:/^[2-9][0-9]{11}$/'],
             'pan_number' => ['nullable', 'regex:/^[A-Z]{5}[0-9]{4}[A-Z]$/'],
@@ -68,40 +95,32 @@ class StoreEnquiryRequest extends FormRequest
             'source_enquiry' => ['required', Rule::in(EnquiryOptions::keys('source_enquiry'))],
             'primary_tag' => ['nullable', Rule::in(EnquiryOptions::keys('tag'))],
             'secondary_tag' => ['nullable', Rule::in(EnquiryOptions::keys('tag')), 'different:primary_tag'],
-            'assigned_trainer' => ['nullable', 'string', 'max:255'],
+            'assigned_trainer_id' => ['nullable', 'integer', Rule::in($trainerIds)],
             'followup_stage' => ['nullable', Rule::in(EnquiryOptions::keys('followup_stage'))],
 
-            // First follow-up
-            'followup_type' => ['required', Rule::in(EnquiryOptions::keys('followup_type'))],
-            'followup_assigned_to' => ['required', 'string', 'max:255'],
-            'followup_response' => ['required', Rule::in(EnquiryOptions::keys('response'))],
-            'followup_convertibility' => ['required', Rule::in(EnquiryOptions::keys('convertibility'))],
-            'next_followup_date' => ['required', 'date', 'after_or_equal:today'],
-            'followup_contact_type' => ['required', Rule::in(EnquiryOptions::keys('contact_type'))],
-            'followup_comment' => ['required', 'string', 'max:2000'],
-
-            // Referral & remarks
+            // Remarks & referral
             'remarks' => ['nullable', 'string', 'max:2000'],
-            'referred_by_name' => ['nullable', 'string', 'max:255'],
+            'referred_by_user_id' => ['nullable', 'integer', Rule::in($employeeIds)],
             'referred_member_code' => ['nullable', 'string', 'max:32'],
-            'third_party_referral_name' => ['nullable', 'string', 'max:255'],
+            'third_party_referral_name' => ['nullable', 'string', 'max:200'],
 
-            // Interests & employment
+            // Optional: interests & employment
             'employment_status' => ['nullable', Rule::in(EnquiryOptions::keys('employment_status'))],
-            'occupation' => ['nullable', 'string', 'max:255'],
+            'occupation' => ['nullable', 'string', 'max:200'],
             'interested_in' => ['nullable', 'array'],
             'interested_in.*' => [Rule::in(EnquiryOptions::keys('interest'))],
 
-            // Location
-            'city' => ['nullable', 'string', 'max:255'],
-            'state' => ['nullable', 'string', 'max:255'],
-            'country' => ['nullable', 'string', 'max:255'],
+            // Optional: location
+            'city' => ['nullable', 'string', 'max:200'],
+            'state' => ['nullable', 'string', 'max:200'],
+            'country' => ['nullable', 'string', 'max:200'],
             'pincode' => ['nullable', 'regex:/^[0-9]{4,10}$/'],
 
-            // Emergency contact
-            'guardian_name' => ['nullable', 'string', 'max:255'],
-            'guardian_email' => ['nullable', 'email', 'max:255'],
-            'guardian_relation' => ['nullable', Rule::in(EnquiryOptions::keys('relation'))],
+            // Optional: emergency contact
+            'guardian_first_name' => ['nullable', 'string', 'max:200', 'regex:'.self::NAME_PATTERN],
+            'guardian_last_name' => ['nullable', 'string', 'max:200', 'regex:'.self::NAME_PATTERN],
+            'guardian_email' => ['nullable', 'email', 'max:200'],
+            'guardian_relation' => ['nullable', 'string', 'max:200'],
         ];
     }
 
@@ -113,12 +132,23 @@ class StoreEnquiryRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'mobile.required' => 'Enter a mobile number, or tick "Customer reluctant to give mobile number".',
+            ...$this->followUpMessages(),
+            'customer_first_name.required' => 'Please enter customer first name.',
+            'customer_first_name.regex' => 'Name can only contain letters and spaces.',
+            'customer_last_name.regex' => 'Name can only contain letters and spaces.',
+            'mobile.required' => 'Enter a mobile number, or tick "Customer reluctant to give Mobile Number".',
+            'mobile.digits' => 'Mobile number must be 10 digits.',
+            'alternate_mobile.required' => 'Enter an alternate mobile number when the customer will not share their mobile.',
+            'alternate_mobile.digits' => 'Alternate mobile number must be 10 digits.',
+            'guardian_mobile.digits' => 'Guardian mobile number must be 10 digits.',
             '*.regex' => 'The :attribute format is invalid.',
             'gst_number.regex' => 'Enter a valid 15-character GSTIN, e.g. 24ABCDE1234F1Z5.',
             'aadhaar_number.regex' => 'Aadhaar number must be 12 digits.',
             'pan_number.regex' => 'Enter a valid PAN, e.g. ABCDE1234F.',
             'secondary_tag.different' => 'Secondary tag must differ from the primary tag.',
+            'client_rep_id.in' => 'Choose a client rep from your team.',
+            'assigned_trainer_id.in' => 'Choose one of your trainers.',
+            'referred_by_user_id.in' => 'Choose someone from your team.',
         ];
     }
 
@@ -130,15 +160,13 @@ class StoreEnquiryRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            ...$this->followUpAttributeNames(),
             'branch_id' => 'branch',
-            'client_rep' => 'client rep',
-            'followup_type' => 'type of follow up',
-            'followup_assigned_to' => 'assign to',
-            'followup_response' => 'response',
-            'followup_convertibility' => 'convertibility',
-            'followup_contact_type' => 'contact type',
-            'followup_comment' => 'to do / comment',
-            'next_followup_date' => 'next follow up date',
+            'customer_first_name' => 'first name',
+            'customer_last_name' => 'last name',
+            'client_rep_id' => 'client rep',
+            'guardian_first_name' => 'guardian first name',
+            'guardian_last_name' => 'guardian last name',
         ];
     }
 
@@ -149,10 +177,7 @@ class StoreEnquiryRequest extends FormRequest
      */
     public function enquiryAttributes(): array
     {
-        $attributes = $this->safe()->except([
-            'branch_id', 'followup_type', 'followup_assigned_to', 'followup_response', 'followup_convertibility',
-            'next_followup_date', 'followup_contact_type', 'followup_comment',
-        ]);
+        $attributes = $this->safe()->except(['branch_id', ...self::$followUpFields]);
 
         if ($attributes['mobile_withheld']) {
             $attributes['mobile'] = null;
@@ -161,23 +186,20 @@ class StoreEnquiryRequest extends FormRequest
         return $attributes;
     }
 
-    /**
-     * The validated attributes of the first follow-up.
-     *
-     * @return array{type: string, assigned_to: string, response: string, convertibility: string, contact_type: string, next_followup_date: string, comment: string}
-     */
-    public function followUpAttributes(): array
+    protected function branchContext(): BranchContext
     {
-        $validated = $this->validated();
+        return app(BranchContext::class);
+    }
 
-        return [
-            'type' => $validated['followup_type'],
-            'assigned_to' => $validated['followup_assigned_to'],
-            'response' => $validated['followup_response'],
-            'convertibility' => $validated['followup_convertibility'],
-            'contact_type' => $validated['followup_contact_type'],
-            'next_followup_date' => $validated['next_followup_date'],
-            'comment' => $validated['followup_comment'],
-        ];
+    private function normaliseCountryCode(mixed $code): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $code);
+
+        return $digits === '' ? '+91' : '+'.$digits;
+    }
+
+    private function upperOrNull(string $key): ?string
+    {
+        return $this->filled($key) ? strtoupper(trim($this->string($key))) : null;
     }
 }

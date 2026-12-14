@@ -30,6 +30,20 @@ function toggleSidebar() {
     localStorage.setItem(SIDEBAR_STORAGE_KEY, isCollapsed ? 'expanded' : 'collapsed');
 }
 
+// Menus inside scrolling tables are positioned against the viewport so they are never clipped.
+function positionFixedMenu(trigger, menu) {
+    const rect = trigger.getBoundingClientRect();
+    const menuHeight = menu.offsetHeight;
+    const fitsBelow = rect.bottom + 8 + menuHeight <= window.innerHeight;
+
+    menu.style.position = 'fixed';
+    menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
+    menu.style.top = fitsBelow ? `${rect.bottom + 6}px` : `${Math.max(8, rect.top - menuHeight - 6)}px`;
+}
+
+window.addEventListener('scroll', () => closeAllDropdowns(), { passive: true });
+window.addEventListener('resize', () => closeAllDropdowns());
+
 function closeAllDropdowns(except = null) {
     document.querySelectorAll('[data-dropdown]').forEach((dropdown) => {
         if (dropdown === except) {
@@ -81,6 +95,10 @@ document.addEventListener('click', (event) => {
         closeAllDropdowns(dropdown);
         menu.classList.toggle('hidden', !willOpen);
         dropdownTrigger.setAttribute('aria-expanded', String(willOpen));
+
+        if (willOpen && menu.hasAttribute('data-dropdown-fixed')) {
+            positionFixedMenu(dropdownTrigger, menu);
+        }
 
         return;
     }
@@ -145,5 +163,315 @@ document.addEventListener('change', (event) => {
 
     if (checkbox.checked) {
         input.value = '';
+    }
+});
+
+// Form helpers -------------------------------------------------------------
+
+// data-show-if="checkboxName" or "fieldName=value": show the element only while the condition holds.
+function syncConditionalFields() {
+    document.querySelectorAll('[data-show-if]').forEach((element) => {
+        const [name, expected] = element.dataset.showIf.split('=');
+        const field = document.querySelector(`[name="${name}"]`);
+
+        if (!field) {
+            return;
+        }
+
+        const isVisible = field.type === 'checkbox' ? field.checked : field.value === expected;
+        element.classList.toggle('hidden', !isVisible);
+    });
+}
+
+document.addEventListener('change', (event) => {
+    syncConditionalFields();
+
+    // data-fills="<textarea id>": a select that copies its chosen value into a text field.
+    const filler = event.target.closest('[data-fills]');
+
+    if (filler && filler.value !== '') {
+        const target = document.getElementById(filler.dataset.fills);
+        target.value = filler.value;
+        target.focus();
+        filler.value = '';
+    }
+});
+
+syncConditionalFields();
+
+document.addEventListener('input', (event) => {
+    const field = event.target;
+
+    if (field.matches('[data-digits-only]')) {
+        field.value = field.value.replace(/\D/g, '');
+    }
+
+    if (field.matches('[data-letters-only]')) {
+        field.value = field.value.replace(/[^\p{L}\s.'-]/gu, '');
+    }
+
+    if (field.matches('[data-mobile-check]')) {
+        checkMobileNumber(field);
+    }
+});
+
+// data-toggles="<element id>": show or hide a block, keeping the button label in sync.
+document.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-toggles]');
+
+    if (!toggle) {
+        return;
+    }
+
+    const target = document.getElementById(toggle.dataset.toggles);
+    const isHidden = target.classList.toggle('hidden');
+
+    toggle.setAttribute('aria-expanded', String(!isHidden));
+    toggle.querySelector('[data-toggle-label]').textContent = isHidden
+        ? toggle.dataset.labelHidden
+        : toggle.dataset.labelShown;
+});
+
+// Warn when a mobile number is already on file for this gym.
+let mobileCheckController = null;
+
+async function checkMobileNumber(field) {
+    const alert = document.querySelector('[data-mobile-alert]');
+
+    if (!alert) {
+        return;
+    }
+
+    alert.classList.add('hidden');
+    mobileCheckController?.abort();
+
+    if (!/^\d{10}$/.test(field.value)) {
+        return;
+    }
+
+    mobileCheckController = new AbortController();
+
+    try {
+        const url = new URL(field.dataset.mobileCheck, window.location.origin);
+        url.searchParams.set('mobile', field.value);
+
+        const response = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            signal: mobileCheckController.signal,
+        });
+
+        if (!response.ok) {
+            return;
+        }
+
+        const result = await response.json();
+
+        if (result.exists) {
+            alert.querySelector('[data-mobile-alert-name]').textContent = `${result.name} (${result.branch})`;
+            alert.querySelector('[data-mobile-alert-link]').href = result.url;
+            alert.classList.remove('hidden');
+        }
+    } catch (error) {
+        if (error.name !== 'AbortError') {
+            console.error(error);
+        }
+    }
+}
+
+// Dialogs -----------------------------------------------------------------
+
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-dialog-open]');
+
+    if (opener) {
+        document.getElementById(opener.dataset.dialogOpen)?.showModal();
+
+        return;
+    }
+
+    if (event.target.closest('[data-dialog-close]')) {
+        event.target.closest('dialog')?.close();
+
+        return;
+    }
+
+    // A click on the backdrop lands on the dialog element itself.
+    if (event.target instanceof HTMLDialogElement) {
+        event.target.close();
+    }
+});
+
+document.querySelectorAll('dialog[data-open-on-load]').forEach((dialog) => dialog.showModal());
+
+// Quick follow-up: point the shared dialog's form at the chosen enquiry.
+document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-follow-up-for]');
+
+    if (!trigger) {
+        return;
+    }
+
+    const dialog = document.getElementById('follow-up-dialog');
+
+    if (!dialog) {
+        return;
+    }
+
+    closeAllDropdowns();
+
+    const form = dialog.querySelector('form');
+    form.action = trigger.dataset.followUpFor;
+    form.elements.followup_enquiry_id.value = trigger.dataset.followUpId;
+    form.elements.followup_enquiry_name.value = trigger.dataset.followUpName;
+    dialog.querySelector('[data-follow-up-title]').textContent = trigger.dataset.followUpName;
+
+    dialog.showModal();
+});
+
+// List selection & bulk actions -------------------------------------------
+
+function syncSelection() {
+    const checked = document.querySelectorAll('[data-select-row]:checked').length;
+
+    document.querySelectorAll('[data-selected-count]').forEach((element) => {
+        element.textContent = checked;
+    });
+
+    document.querySelectorAll('[data-requires-selection]').forEach((button) => {
+        button.disabled = checked === 0;
+    });
+}
+
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-select-all]')) {
+        const table = event.target.closest('table');
+
+        table.querySelectorAll('[data-select-row]').forEach((checkbox) => {
+            checkbox.checked = event.target.checked;
+        });
+    }
+
+    if (event.target.matches('[data-select-all], [data-select-row]')) {
+        syncSelection();
+    }
+
+    // data-submit-unless="value": submit the form on change, unless that value was picked.
+    const autoSubmit = event.target.closest('[data-submit-unless]');
+
+    if (autoSubmit && autoSubmit.value !== autoSubmit.dataset.submitUnless) {
+        autoSubmit.form.requestSubmit();
+    }
+});
+
+document.addEventListener('click', async (event) => {
+    const confirmable = event.target.closest('[data-confirm]');
+
+    if (confirmable && !window.confirm(confirmable.dataset.confirm)) {
+        event.preventDefault();
+
+        return;
+    }
+
+    const copyButton = event.target.closest('[data-copy]');
+
+    if (copyButton) {
+        try {
+            await navigator.clipboard.writeText(copyButton.dataset.copy);
+            const original = copyButton.textContent;
+            copyButton.textContent = 'Copied!';
+            setTimeout(() => {
+                copyButton.textContent = original;
+            }, 1500);
+        } catch {
+            window.prompt('Copy this code:', copyButton.dataset.copy);
+        }
+    }
+});
+
+// Chart tooltips ------------------------------------------------------------
+// data-tip-value / data-tip-label on a chart mark: shown on hover and keyboard focus.
+
+let chartTip = null;
+
+function showChartTip(mark) {
+    if (!chartTip) {
+        chartTip = document.createElement('div');
+        chartTip.setAttribute('role', 'tooltip');
+        chartTip.className = 'pointer-events-none fixed z-50 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg';
+        chartTip.append(document.createElement('strong'), document.createElement('span'));
+        chartTip.firstChild.className = 'block text-sm font-semibold text-slate-900';
+        chartTip.lastChild.className = 'block text-slate-500';
+        document.body.append(chartTip);
+    }
+
+    chartTip.firstChild.textContent = mark.dataset.tipValue;
+    chartTip.lastChild.textContent = mark.dataset.tipLabel ?? '';
+    chartTip.hidden = false;
+
+    const box = mark.getBoundingClientRect();
+    const tip = chartTip.getBoundingClientRect();
+    const left = Math.min(Math.max(8, box.left + box.width / 2 - tip.width / 2), window.innerWidth - tip.width - 8);
+
+    chartTip.style.left = `${left}px`;
+    chartTip.style.top = `${Math.max(8, box.top + 8)}px`;
+}
+
+function hideChartTip() {
+    if (chartTip) {
+        chartTip.hidden = true;
+    }
+}
+
+['pointerover', 'focusin'].forEach((type) => {
+    document.addEventListener(type, (event) => {
+        const mark = event.target.closest?.('[data-tip-value]');
+
+        if (mark) {
+            showChartTip(mark);
+        }
+    });
+});
+
+['pointerout', 'focusout'].forEach((type) => {
+    document.addEventListener(type, (event) => {
+        if (event.target.closest?.('[data-tip-value]') && !event.relatedTarget?.closest?.('[data-tip-value]')) {
+            hideChartTip();
+        }
+    });
+});
+
+window.addEventListener('scroll', hideChartTip, { passive: true });
+
+// WhatsApp composer -----------------------------------------------------------
+// Sending is not connected yet: the send button only checks the message and shows a notice.
+
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-whatsapp-open]');
+    const dialog = document.getElementById('whatsapp-dialog');
+
+    if (opener && dialog) {
+        const form = dialog.querySelector('form');
+        const selected = document.querySelectorAll('[data-select-row]:checked').length;
+
+        form.elements.enquiry_id.value = opener.dataset.whatsappId ?? '';
+        dialog.querySelector('[data-whatsapp-recipients]').textContent = opener.dataset.whatsappName
+            ?? `${selected} selected ${selected === 1 ? 'enquiry' : 'enquiries'}`;
+        dialog.querySelector('[data-whatsapp-notice]').hidden = true;
+        closeAllDropdowns();
+        dialog.showModal();
+
+        return;
+    }
+
+    const send = event.target.closest('[data-whatsapp-send]');
+
+    if (send) {
+        const form = send.closest('form');
+
+        if (!form.reportValidity()) {
+            return;
+        }
+
+        form.querySelector('[data-whatsapp-notice]').hidden = false;
     }
 });

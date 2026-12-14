@@ -15,7 +15,10 @@ class EnquiryFollowUp extends Model
     /**
      * @var list<string>
      */
-    protected $fillable = ['type', 'assigned_to', 'response', 'convertibility', 'contact_type', 'next_followup_date', 'comment'];
+    protected $fillable = [
+        'type', 'assigned_to_id', 'response', 'convertibility', 'expected_date', 'expected_amount',
+        'contact_type', 'next_followup_date', 'comment',
+    ];
 
     /**
      * Get the attributes that should be cast.
@@ -25,6 +28,8 @@ class EnquiryFollowUp extends Model
     protected function casts(): array
     {
         return [
+            'expected_date' => 'date',
+            'expected_amount' => 'decimal:2',
             'next_followup_date' => 'date',
         ];
     }
@@ -35,5 +40,25 @@ class EnquiryFollowUp extends Model
     public function enquiry(): BelongsTo
     {
         return $this->belongsTo(Enquiry::class);
+    }
+
+    /**
+     * The employee responsible for this follow-up.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to_id');
+    }
+
+    /**
+     * The employee who logged this follow-up.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 }

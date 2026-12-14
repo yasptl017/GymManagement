@@ -15,11 +15,13 @@ return new class extends Migration
             $table->id();
             $table->foreignId('enquiry_id')->constrained()->cascadeOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('assigned_to_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('type', 32);
-            $table->string('assigned_to');
             $table->string('response', 32);
             $table->string('convertibility', 16);
-            $table->string('contact_type', 32);
+            $table->date('expected_date')->nullable();
+            $table->decimal('expected_amount', 10, 2)->nullable();
+            $table->string('contact_type', 16);
             $table->date('next_followup_date')->index();
             $table->text('comment');
             $table->timestamps();

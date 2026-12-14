@@ -26,6 +26,16 @@ class Gym extends Model
     }
 
     /**
+     * Trainers and staff who work at this gym.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function staff(): HasMany
+    {
+        return $this->hasMany(User::class, 'gym_id');
+    }
+
+    /**
      * The gym's branches (locations).
      *
      * @return HasMany<Branch, $this>

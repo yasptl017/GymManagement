@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -53,6 +54,16 @@ class User extends Authenticatable
     public function gym(): HasOne
     {
         return $this->hasOne(Gym::class, 'owner_id');
+    }
+
+    /**
+     * The gym this user works at (trainers and staff only).
+     *
+     * @return BelongsTo<Gym, $this>
+     */
+    public function employer(): BelongsTo
+    {
+        return $this->belongsTo(Gym::class, 'gym_id');
     }
 
     /**

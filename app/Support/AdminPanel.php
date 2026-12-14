@@ -82,6 +82,7 @@ class AdminPanel
                 ['label' => 'Enquiry', 'icon' => 'chat', 'children' => [
                     ['label' => 'Add Enquiry', 'url' => route('gym.enquiries.create'), 'active' => request()->routeIs('gym.enquiries.create')],
                     ['label' => 'List Enquiries', 'url' => route('gym.enquiries.index'), 'active' => request()->routeIs('gym.enquiries.index')],
+                    ['label' => 'Enquiry Analysis', 'url' => route('gym.enquiries.analysis'), 'active' => request()->routeIs('gym.enquiries.analysis')],
                 ]],
                 ['label' => 'Members', 'icon' => 'users', 'children' => [
                     ['label' => 'All Members', 'url' => route('gym.members.index'), 'active' => $onMembers && ! request()->filled('status')],

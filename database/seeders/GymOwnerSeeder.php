@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 class GymOwnerSeeder extends Seeder
 {
     /**
-     * Create a demo gym owner with a gym and three branches for local development.
+     * Create a demo gym owner with a gym, three branches, two trainers and a staff member for local development.
      *
      * The password is only set when the account is first created, so re-seeding
      * never overwrites a password that has since been changed.
@@ -42,6 +42,26 @@ class GymOwnerSeeder extends Seeder
 
         foreach ($branches as $branch) {
             $gym->branches()->firstOrCreate(['name' => $branch['name']], $branch);
+        }
+
+        $team = [
+            ['name' => 'Shubh Raval', 'email' => 'shubh.trainer@example.com', 'role' => UserRole::Trainer],
+            ['name' => 'Prince Yogi', 'email' => 'prince.trainer@example.com', 'role' => UserRole::Trainer],
+            ['name' => 'Yogesh Zala', 'email' => 'yogesh.staff@example.com', 'role' => UserRole::Staff],
+        ];
+
+        foreach ($team as $member) {
+            $user = User::firstOrNew(['email' => $member['email']]);
+
+            if (! $user->exists) {
+                $user->forceFill([
+                    'name' => $member['name'],
+                    'password' => 'password',
+                    'email_verified_at' => now(),
+                ]);
+            }
+
+            $user->forceFill(['role' => $member['role'], 'gym_id' => $gym->id])->save();
         }
     }
 }

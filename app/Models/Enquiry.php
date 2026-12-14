@@ -2,7 +2,11 @@
 
 namespace App\Models;
 
+use App\Support\EnquiryOptions;
 use Database\Factories\EnquiryFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,17 +19,18 @@ class Enquiry extends Model
     use HasFactory;
 
     /**
-     * Branch and creator are set explicitly by the controller, never from request input.
+     * Branch, creator and status are set explicitly by the controller, never from request input.
      *
      * @var list<string>
      */
     protected $fillable = [
-        'customer_name', 'customer_email', 'mobile', 'mobile_withheld', 'alternate_mobile', 'guardian_mobile',
-        'date_of_birth', 'enquiry_date', 'client_rep', 'gender', 'address', 'company_name', 'gst_number',
+        'customer_first_name', 'customer_last_name', 'customer_email', 'country_code', 'mobile', 'mobile_withheld',
+        'alternate_country_code', 'alternate_mobile', 'guardian_mobile', 'date_of_birth', 'enquiry_date',
+        'client_rep_id', 'gender', 'address_line_1', 'address_line_2', 'company_name', 'gst_number',
         'aadhaar_number', 'pan_number', 'source_promotion', 'source_enquiry', 'primary_tag', 'secondary_tag',
-        'assigned_trainer', 'followup_stage', 'remarks', 'referred_by_name', 'referred_member_code',
+        'assigned_trainer_id', 'followup_stage', 'remarks', 'referred_by_user_id', 'referred_member_code',
         'third_party_referral_name', 'employment_status', 'occupation', 'interested_in', 'city', 'state',
-        'country', 'pincode', 'guardian_name', 'guardian_email', 'guardian_relation',
+        'country', 'pincode', 'guardian_first_name', 'guardian_last_name', 'guardian_email', 'guardian_relation',
     ];
 
     /**
@@ -47,7 +52,90 @@ class Enquiry extends Model
             'interested_in' => 'array',
             'aadhaar_number' => 'encrypted',
             'pan_number' => 'encrypted',
+            'deactivated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The customer's first and last name together.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function customerName(): Attribute
+    {
+        return Attribute::get(fn (): string => trim($this->customer_first_name.' '.$this->customer_last_name));
+    }
+
+    /**
+     * The enquiry's reference code, e.g. ENQ-000042.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function code(): Attribute
+    {
+        return Attribute::get(fn (): string => 'ENQ-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT));
+    }
+
+    /**
+     * Whether the customer has a demo or training trial booked.
+     *
+     * @return Attribute<bool, never>
+     */
+    protected function hasTrialBooked(): Attribute
+    {
+        return Attribute::get(fn (): bool => in_array($this->followup_stage, EnquiryOptions::TRIAL_STAGES, true));
+    }
+
+    /**
+     * A WhatsApp chat link for the customer's best number, if they shared one.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function whatsappUrl(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            [$code, $number] = $this->mobile !== null
+                ? [$this->country_code, $this->mobile]
+                : [$this->alternate_country_code, $this->alternate_mobile];
+
+            return $number === null ? null : 'https://wa.me/'.preg_replace('/\D+/', '', $code.$number);
+        });
+    }
+
+    /**
+     * Enquiries that have not been deactivated.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function active(Builder $query): void
+    {
+        $query->whereNull('deactivated_at');
+    }
+
+    /**
+     * Enquiries that have been deactivated.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function deactivated(Builder $query): void
+    {
+        $query->whereNotNull('deactivated_at');
+    }
+
+    /**
+     * The best number to reach the customer on, with country code.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function contactNumber(): Attribute
+    {
+        return Attribute::get(fn (): ?string => match (true) {
+            $this->mobile !== null => "{$this->country_code} {$this->mobile}",
+            $this->alternate_mobile !== null => "{$this->alternate_country_code} {$this->alternate_mobile}",
+            default => null,
+        });
     }
 
     /**
@@ -64,6 +152,34 @@ class Enquiry extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * The employee who handled the enquiry.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function clientRep(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'client_rep_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function assignedTrainer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_trainer_id');
+    }
+
+    /**
+     * The trainer or employee who referred the customer.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function referredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'referred_by_user_id');
     }
 
     /**

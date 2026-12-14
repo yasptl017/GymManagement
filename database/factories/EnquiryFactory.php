@@ -21,14 +21,16 @@ class EnquiryFactory extends Factory
     {
         return [
             'branch_id' => Branch::factory(),
-            'customer_name' => fake()->name(),
+            'customer_first_name' => fake()->firstName(),
+            'customer_last_name' => fake()->lastName(),
             'customer_email' => fake()->safeEmail(),
+            'country_code' => '+91',
             'mobile' => fake()->numerify('98########'),
             'enquiry_date' => fake()->dateTimeBetween('-30 days'),
-            'client_rep' => fake()->name(),
             'gender' => fake()->randomElement(EnquiryOptions::keys('gender')),
             'source_promotion' => fake()->randomElement(EnquiryOptions::keys('source_promotion')),
             'source_enquiry' => fake()->randomElement(EnquiryOptions::keys('source_enquiry')),
+            'followup_stage' => 'tapped',
             'interested_in' => ['weight_training'],
             'city' => fake()->city(),
             'status' => 'open',

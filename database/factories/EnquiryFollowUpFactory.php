@@ -22,12 +22,11 @@ class EnquiryFollowUpFactory extends Factory
         return [
             'enquiry_id' => Enquiry::factory(),
             'type' => 'enquiry',
-            'assigned_to' => fake()->name(),
-            'response' => fake()->randomElement(EnquiryOptions::keys('response')),
-            'convertibility' => fake()->randomElement(EnquiryOptions::keys('convertibility')),
+            'response' => 'follow_up_again',
+            'convertibility' => fake()->randomElement(['hot', 'warm', 'cold']),
             'contact_type' => fake()->randomElement(EnquiryOptions::keys('contact_type')),
             'next_followup_date' => fake()->dateTimeBetween('now', '+14 days'),
-            'comment' => fake()->sentence(),
+            'comment' => fake()->randomElement(EnquiryOptions::keys('quick_message')),
         ];
     }
 }

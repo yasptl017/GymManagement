@@ -7,6 +7,7 @@ enum UserRole: string
     case SuperAdmin = 'super_admin';
     case GymOwner = 'gym_owner';
     case Trainer = 'trainer';
+    case Staff = 'staff';
     case Member = 'member';
 
     /**
@@ -18,6 +19,7 @@ enum UserRole: string
             self::SuperAdmin => 'Super Admin',
             self::GymOwner => 'Gym Owner',
             self::Trainer => 'Trainer',
+            self::Staff => 'Staff',
             self::Member => 'Member',
         };
     }

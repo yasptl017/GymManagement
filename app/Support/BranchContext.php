@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Enums\UserRole;
 use App\Models\Branch;
 use App\Models\Gym;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -22,6 +24,11 @@ class BranchContext
      * @var Collection<int, Branch>|null
      */
     private ?Collection $branches = null;
+
+    /**
+     * @var Collection<int, User>|null
+     */
+    private ?Collection $employees = null;
 
     public function __construct(private Request $request) {}
 
@@ -49,6 +56,40 @@ class BranchContext
     public function branches(): Collection
     {
         return $this->branches ??= $this->gym()?->branches()->orderBy('name')->get() ?? collect();
+    }
+
+    /**
+     * Everyone who works for the gym: the owner first, then trainers and staff by name.
+     *
+     * @return Collection<int, User>
+     */
+    public function employees(): Collection
+    {
+        if ($this->employees !== null) {
+            return $this->employees;
+        }
+
+        $gym = $this->gym();
+
+        if ($gym === null) {
+            return $this->employees = collect();
+        }
+
+        return $this->employees = collect([$this->request->user()])
+            ->merge($gym->staff()->orderBy('name')->get())
+            ->values();
+    }
+
+    /**
+     * The gym's trainers, by name.
+     *
+     * @return Collection<int, User>
+     */
+    public function trainers(): Collection
+    {
+        return $this->employees()
+            ->filter(fn (User $user): bool => $user->hasRole(UserRole::Trainer))
+            ->values();
     }
 
     /**

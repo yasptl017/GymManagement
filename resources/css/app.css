@@ -6,6 +6,11 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Chart series colours, validated for colour-blind separation. Slot 2 is under 3:1 on white,
+       so charts using it always show their values as text. */
+    --color-series-1: #257de0;
+    --color-series-2: #f47230;
 }
 
 /* Admin panel state variants, driven by data attributes on <html>. */
