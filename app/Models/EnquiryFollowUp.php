@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Database\Factories\EnquiryFollowUpFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -60,5 +62,29 @@ class EnquiryFollowUp extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Follow-ups still to be done: the latest follow-up of each open, active enquiry.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function pending(Builder $query): void
+    {
+        $query->whereIn('id', self::query()->selectRaw('max(id)')->groupBy('enquiry_id'))
+            ->whereHas('enquiry', fn (Builder $query) => $query->active()->where('status', 'open'));
+    }
+
+    /**
+     * Follow-ups of enquiries in the given branches.
+     *
+     * @param  Builder<self>  $query
+     * @param  iterable<int>  $branchIds
+     */
+    #[Scope]
+    protected function inBranches(Builder $query, iterable $branchIds): void
+    {
+        $query->whereHas('enquiry', fn (Builder $query) => $query->whereIn('branch_id', $branchIds));
     }
 }

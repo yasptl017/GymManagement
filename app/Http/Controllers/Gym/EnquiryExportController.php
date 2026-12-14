@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\ListEnquiriesRequest;
 use App\Models\Enquiry;
 use App\Support\BranchContext;
+use App\Support\Csv;
 use App\Support\EnquiryOptions;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -36,7 +37,7 @@ class EnquiryExportController extends Controller
             foreach ($enquiries->lazy(200) as $enquiry) {
                 $followUp = $enquiry->latestFollowUp;
 
-                fputcsv($output, array_map($this->safeCell(...), [
+                fputcsv($output, array_map(Csv::safeCell(...), [
                     $enquiry->code,
                     $enquiry->enquiry_date->toDateString(),
                     $enquiry->customer_first_name,
@@ -63,15 +64,5 @@ class EnquiryExportController extends Controller
 
             fclose($output);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /**
-     * Stop spreadsheet apps from treating customer-entered text as a formula.
-     */
-    private function safeCell(mixed $value): string
-    {
-        $value = (string) $value;
-
-        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
     }
 }

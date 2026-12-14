@@ -84,6 +84,7 @@ class AdminPanel
                     ['label' => 'List Enquiries', 'url' => route('gym.enquiries.index'), 'active' => request()->routeIs('gym.enquiries.index')],
                     ['label' => 'Enquiry Analysis', 'url' => route('gym.enquiries.analysis'), 'active' => request()->routeIs('gym.enquiries.analysis')],
                 ]],
+                ['label' => 'Follow Ups', 'icon' => 'phone', 'url' => route('gym.follow-ups.index'), 'active' => request()->routeIs('gym.follow-ups.*')],
                 ['label' => 'Members', 'icon' => 'users', 'children' => [
                     ['label' => 'All Members', 'url' => route('gym.members.index'), 'active' => $onMembers && ! request()->filled('status')],
                     ['label' => 'Expiring Soon', 'url' => route('gym.members.index', ['status' => 'expiring']), 'active' => $onMembers && request('status') === 'expiring'],
