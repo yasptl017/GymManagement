@@ -170,7 +170,7 @@ class EnquiryFilter
     }
 
     /**
-     * Match a mobile number, an email, or every word of the customer's name.
+     * Match an enquiry code, a mobile number, an email, or every word of the customer's name.
      *
      * @param  Builder<Enquiry>  $query
      */
@@ -184,8 +184,11 @@ class EnquiryFilter
 
         $words = preg_split('/\s+/', $search, flags: PREG_SPLIT_NO_EMPTY);
 
-        $query->where(function (Builder $query) use ($search, $words): void {
-            $query->where('mobile', 'like', "%{$search}%")
+        $codeId = preg_match('/^ENQ-?0*(\d+)$/i', $search, $matches) === 1 ? (int) $matches[1] : null;
+
+        $query->where(function (Builder $query) use ($search, $words, $codeId): void {
+            $query->when($codeId, fn (Builder $query, int $id) => $query->orWhere('id', $id))
+                ->orWhere('mobile', 'like', "%{$search}%")
                 ->orWhere('alternate_mobile', 'like', "%{$search}%")
                 ->orWhere('customer_email', 'like', "%{$search}%")
                 ->orWhere(function (Builder $query) use ($words): void {

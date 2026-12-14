@@ -78,7 +78,7 @@
                             <tr class="hover:bg-slate-50">
                                 <td class="px-5 py-3.5">
                                     <p class="font-medium text-slate-900">{{ $member['name'] }}</p>
-                                    <p class="text-xs text-slate-500">{{ $member['code'] }}</p>
+                                    <x-admin.copy-code :code="$member['code']" class="mt-1" />
                                 </td>
                                 <td class="px-5 py-3.5 text-slate-600">{{ $member['branch'] }}</td>
                                 <td class="px-5 py-3.5 text-slate-600">{{ $member['plan'] }}</td>
@@ -98,7 +98,8 @@
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="truncate font-medium text-slate-900">{{ $member['name'] }}</p>
-                                <p class="text-xs text-slate-500">{{ $member['code'] }} · {{ $member['branch'] }}</p>
+                                <p class="text-xs text-slate-500">{{ $member['branch'] }}</p>
+                                <x-admin.copy-code :code="$member['code']" class="mt-1" />
                             </div>
                             <x-admin.status-badge :status="$member['status']" />
                         </div>

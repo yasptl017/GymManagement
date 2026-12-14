@@ -1,0 +1,140 @@
+@php
+    use App\Http\Requests\Gym\StoreMemberRequest;
+    use App\Support\EnquiryOptions;
+
+    $employeeOptions = $employees->mapWithKeys(fn ($employee) => [$employee->id => $employee->name])->all();
+    $asksForBranch = ($values['branch_id'] ?? null) === null;
+@endphp
+
+<x-layouts.admin title="Quick Member" :panel="\App\Support\AdminPanel::Gym">
+    <x-slot:header>
+        <div>
+            <nav class="mb-1 flex items-center gap-1 text-xs text-slate-500" aria-label="Breadcrumb">
+                <a href="{{ route('gym.dashboard') }}" class="hover:text-slate-700">Dashboard</a>
+                <x-admin.icon name="chevron-right" class="size-3" />
+                <a href="{{ route('gym.members.index') }}" class="hover:text-slate-700">Members</a>
+                <x-admin.icon name="chevron-right" class="size-3" />
+                <span class="text-slate-700">Quick Add</span>
+            </nav>
+            <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Quick Member</h1>
+                <x-admin.branch-scope :branch="$selectedBranch" />
+            </div>
+            <p class="mt-1 text-sm text-slate-500">The essentials only. Fields marked <span class="text-rose-500">*</span> are required. Need every field? <a href="{{ route('gym.members.create') }}" class="font-medium text-indigo-600 hover:text-indigo-500">Use Add Member</a>.</p>
+        </div>
+    </x-slot:header>
+
+    @if ($errors->any())
+        <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+            Please fix the {{ $errors->count() }} highlighted {{ Str::plural('field', $errors->count()) }} below.
+        </div>
+    @endif
+
+    <form method="POST" action="{{ route('gym.members.quick-store') }}" class="flex flex-col gap-6" autocomplete="off" novalidate>
+        @csrf
+
+        {{-- Member information --}}
+        <x-form.section title="Member Information" description="Who the member is and how to reach them." icon="user">
+            @if ($asksForBranch)
+                <x-form.select name="branch_id" label="Branch" :options="$branches->pluck('name', 'id')->all()" required />
+            @else
+                <input type="hidden" name="branch_id" value="{{ $values['branch_id'] }}">
+            @endif
+
+            <x-form.input name="member_name" label="Member Name" placeholder="e.g. Aarav Shah" maxlength="200" data-letters-only required />
+            <x-form.input name="customer_email" label="Member Email" type="email" placeholder="e.g. abc@gmail.com" maxlength="200" />
+
+            @include('gym.members.partials.mobile-fields')
+
+            <x-form.select name="client_rep_id" label="Client Rep" :options="$employeeOptions" :value="$values['client_rep_id'] ?? null" :placeholder="null" required />
+
+            <fieldset class="flex flex-col gap-1.5">
+                <legend class="mb-1.5 text-sm font-medium text-slate-700">Gender <span class="text-rose-500" aria-hidden="true">*</span></legend>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (EnquiryOptions::only('gender', ['male', 'female']) as $value => $label)
+                        <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-checked:text-indigo-700">
+                            <input type="radio" name="gender" value="{{ $value }}" @checked(old('gender') === $value) class="accent-indigo-600">
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+                <x-form.error name="gender" />
+            </fieldset>
+
+            <x-form.input name="date_of_birth" label="Date of Birth" type="date" :max="today()->subDay()->toDateString()" />
+            <x-form.textarea name="remarks" label="Remarks / Summary" rows="2" class="sm:col-span-2" />
+            <x-form.input name="reference_number" label="Reference Number" maxlength="64" />
+            <x-form.input name="gst_number" label="Customer GST Number" placeholder="e.g. 24ABCDE1234F1Z5" maxlength="15" />
+        </x-form.section>
+
+        {{-- Member status --}}
+        <x-form.section title="Member Status" description="How this member is added." icon="shield">
+            <div class="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5 text-sm text-sky-800 sm:col-span-2 xl:col-span-3">
+                <x-admin.icon name="document" class="mt-0.5 size-4 shrink-0" />
+                <p>The member will be added to your Enquiries until you assign a membership to them.</p>
+            </div>
+            <x-form.select name="member_status" label="Member Status" :options="StoreMemberRequest::MEMBER_STATUSES" :value="$values['member_status'] ?? null" :placeholder="null" required />
+        </x-form.section>
+
+        {{-- Referral --}}
+        <x-form.section title="Referral" description="Select the categories the customer is interested in, and fill in any one referral option." icon="users">
+            <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
+                <legend class="mb-1.5 text-sm font-medium text-slate-700">Interested In</legend>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (EnquiryOptions::for('interest') as $value => $label)
+                        <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-checked:text-indigo-700">
+                            <input type="checkbox" name="interested_in[]" value="{{ $value }}" @checked(in_array($value, old('interested_in', $values['interested_in'] ?? []), true)) class="size-4 rounded accent-indigo-600">
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+                <x-form.error name="interested_in.*" />
+            </fieldset>
+
+            <div class="grid grid-cols-1 items-start gap-4 sm:col-span-2 sm:grid-cols-[1fr_auto_1fr]">
+                <x-form.select name="referred_by_user_id" label="Referral by" :options="$employeeOptions" placeholder="Referral by Trainer/Employee" />
+                <span class="text-center text-xs font-semibold text-slate-400 uppercase sm:pt-9">or</span>
+                <div class="flex flex-col gap-2">
+                    <x-form.input name="referred_member_code" label="Member Id" placeholder="Enter Member Code" maxlength="32" />
+                    @include('gym.lookups.partials.buttons')
+                </div>
+            </div>
+
+            <x-form.select name="source_promotion" label="Source Promotion" :options="EnquiryOptions::for('source_promotion')" :value="$values['source_promotion'] ?? null" :placeholder="null" required />
+            <x-form.select name="employment_status" label="Employment Status" :options="EnquiryOptions::for('employment_status')" :value="$values['employment_status'] ?? null" :placeholder="null" />
+            <x-form.input name="company_name" label="Organization" maxlength="200" />
+        </x-form.section>
+
+        {{-- Address --}}
+        <x-form.section title="Customer Address" description="The customer's exact address helps pinpoint the location on the map." icon="home">
+            <x-form.field name="address_line_1" label="Address" class="sm:col-span-2 xl:col-span-3">
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <x-form.control name="address_line_1" placeholder="Flat No., Building name" maxlength="200" />
+                    <x-form.control name="address_line_2" placeholder="Street, Area" maxlength="200" aria-label="Street, Area" />
+                </div>
+                <x-form.error name="address_line_2" />
+            </x-form.field>
+            <x-form.input name="city" label="City" maxlength="200" />
+            <x-form.input name="state" label="State" maxlength="200" />
+            <x-form.input name="country" label="Country" :value="$values['country'] ?? null" maxlength="200" />
+            <x-form.input name="pincode" label="Pincode" inputmode="numeric" maxlength="10" data-digits-only />
+        </x-form.section>
+
+        {{-- Emergency contact --}}
+        <x-form.section title="Emergency Contact" description="Names and numbers of people to contact on the customer's behalf in an emergency." icon="shield">
+            <x-form.input name="guardian_name" label="Emergency Contact Name" maxlength="200" data-letters-only />
+            <x-form.input name="guardian_email" label="Emergency Contact Email" type="email" placeholder="e.g. abc@gmail.com" maxlength="200" />
+            <x-form.input name="guardian_mobile" label="Emergency Contact Mobile Number" type="tel" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210" data-digits-only />
+            <x-form.input name="guardian_relation" label="Relationship" maxlength="200" />
+        </x-form.section>
+
+        {{-- Actions --}}
+        <div class="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:px-6">
+            <a href="{{ route('gym.members.index') }}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:mr-auto">Back</a>
+            <button type="submit" name="action" value="save" class="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100">Save</button>
+            <button type="submit" name="action" value="save_and_close" class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Save &amp; Close</button>
+        </div>
+    </form>
+
+    @include('gym.lookups.partials.dialog')
+</x-layouts.admin>

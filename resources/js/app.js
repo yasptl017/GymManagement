@@ -377,10 +377,11 @@ document.addEventListener('click', async (event) => {
     if (copyButton) {
         try {
             await navigator.clipboard.writeText(copyButton.dataset.copy);
-            const original = copyButton.textContent;
-            copyButton.textContent = 'Copied!';
+            const label = copyButton.querySelector('[data-copy-label]') ?? copyButton;
+            const original = label.textContent;
+            label.textContent = 'Copied!';
             setTimeout(() => {
-                copyButton.textContent = original;
+                label.textContent = original;
             }, 1500);
         } catch {
             window.prompt('Copy this code:', copyButton.dataset.copy);
@@ -474,4 +475,77 @@ document.addEventListener('click', (event) => {
 
         form.querySelector('[data-whatsapp-notice]').hidden = false;
     }
+});
+
+// Code lookup popup -----------------------------------------------------------
+// [data-lookup="<url>"] opens #lookup-dialog and loads the url's HTML results, searching as you type.
+
+let lookupRequest = null;
+let lookupTimer = null;
+
+async function loadLookup(dialog) {
+    lookupRequest?.abort();
+    lookupRequest = new AbortController();
+
+    const url = new URL(dialog.dataset.url, window.location.origin);
+    const search = dialog.querySelector('[data-lookup-search]').value.trim();
+    const results = dialog.querySelector('[data-lookup-results]');
+
+    if (search !== '') {
+        url.searchParams.set('search', search);
+    }
+
+    results.setAttribute('aria-busy', 'true');
+
+    try {
+        const response = await fetch(url, {
+            headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+            signal: lookupRequest.signal,
+        });
+
+        if (!response.ok) {
+            throw new Error(`Lookup failed with ${response.status}`);
+        }
+
+        // Server-rendered Blade fragment from this app, with all values escaped.
+        results.innerHTML = await response.text();
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            return;
+        }
+
+        results.textContent = 'Could not load the list. Please try again.';
+    } finally {
+        results.removeAttribute('aria-busy');
+    }
+}
+
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-lookup]');
+    const dialog = document.getElementById('lookup-dialog');
+
+    if (!opener || !dialog) {
+        return;
+    }
+
+    const search = dialog.querySelector('[data-lookup-search]');
+
+    dialog.dataset.url = opener.dataset.lookup;
+    dialog.querySelector('[data-lookup-title]').textContent = opener.dataset.lookupTitle;
+    dialog.querySelector('[data-lookup-page]').href = opener.dataset.lookupPage;
+    dialog.querySelector('[data-lookup-results]').textContent = 'Loading...';
+    search.value = '';
+
+    dialog.showModal();
+    search.focus();
+    loadLookup(dialog);
+});
+
+document.addEventListener('input', (event) => {
+    if (!event.target.matches('[data-lookup-search]')) {
+        return;
+    }
+
+    clearTimeout(lookupTimer);
+    lookupTimer = setTimeout(() => loadLookup(event.target.closest('dialog')), 250);
 });

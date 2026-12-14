@@ -242,9 +242,8 @@
                                     <label class="sr-only" for="select-{{ $enquiry->id }}">Select {{ $enquiry->customer_name }}</label>
                                     <input id="select-{{ $enquiry->id }}" type="checkbox" name="ids[]" value="{{ $enquiry->id }}" form="bulk-form" data-select-row class="size-4 rounded border-slate-300 accent-indigo-600">
                                 </td>
-                                <td class="px-3 py-3 whitespace-nowrap">
-                                    <p class="font-mono text-xs font-medium text-slate-900">{{ $enquiry->code }}</p>
-                                    <button type="button" data-copy="{{ $enquiry->code }}" class="mt-1 rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100">Copy code</button>
+                                <td class="px-3 py-3">
+                                    <x-admin.copy-code :code="$enquiry->code" />
                                 </td>
                                 <td class="px-3 py-3 whitespace-nowrap text-slate-600">
                                     <p>{{ $enquiry->enquiry_date->format('M j, Y') }}</p>
@@ -307,7 +306,8 @@
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <a href="{{ route('gym.enquiries.follow-ups.index', $enquiry) }}" class="block truncate font-medium text-slate-900">{{ $enquiry->customer_name }}</a>
-                                    <p class="text-xs text-slate-500">{{ $enquiry->contact_number ?? 'Number not shared' }} · <span class="font-mono">{{ $enquiry->code }}</span></p>
+                                    <p class="text-xs text-slate-500">{{ $enquiry->contact_number ?? 'Number not shared' }}</p>
+                                    <x-admin.copy-code :code="$enquiry->code" class="mt-1" />
                                 </div>
                                 @include('gym.enquiries.partials.row-actions', ['enquiry' => $enquiry])
                             </div>

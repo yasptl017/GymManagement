@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Gym;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\StoreMemberRequest;
+use App\Http\Requests\Gym\StoreQuickMemberRequest;
 use App\Models\Enquiry;
 use App\Support\BranchContext;
 use App\Support\DemoBranchData;
@@ -44,36 +45,40 @@ class MemberController extends Controller
      */
     public function create(Request $request, BranchContext $branchContext): View
     {
-        $branchContext->gymOrFail();
+        return view('gym.members.create', $this->formData($request, $branchContext));
+    }
 
-        $branches = $branchContext->branches();
+    /**
+     * Show the Quick Member form: the essentials only, dated today.
+     */
+    public function quickCreate(Request $request, BranchContext $branchContext): View
+    {
+        return view('gym.members.quick-create', $this->formData($request, $branchContext));
+    }
 
-        return view('gym.members.create', [
-            'values' => [
-                'branch_id' => $branchContext->selected()?->id ?? ($branches->count() === 1 ? $branches->first()->id : null),
-                'country_code' => '+91',
-                'alternate_country_code' => '+91',
-                'mobile_withheld' => false,
-                'enquiry_date' => today()->toDateString(),
-                'client_rep_id' => $request->user()->id,
-                'member_status' => 'new_enquiry',
-                'source_promotion' => 'unknown',
-                'employment_status' => 'unknown',
-                'country' => 'India',
-                'interested_in' => [],
-            ],
-            'branches' => $branches,
-            'selectedBranch' => $branchContext->selected(),
-            'employees' => $branchContext->employees(),
-            'trainers' => $branchContext->trainers(),
-        ]);
+    /**
+     * Save a member from the Add Member form.
+     */
+    public function store(StoreMemberRequest $request): RedirectResponse
+    {
+        return $this->save($request, 'gym.members.create');
+    }
+
+    /**
+     * Save a member from the Quick Member form.
+     */
+    public function quickStore(StoreQuickMemberRequest $request): RedirectResponse
+    {
+        return $this->save($request, 'gym.members.quick-create');
     }
 
     /**
      * Save a new member. Without a membership they are kept as a new enquiry, with a first
      * follow-up for their client rep so they show up on the follow-up dashboard.
+     *
+     * @param  string  $formRoute  Where "Save" returns to for the next member.
      */
-    public function store(StoreMemberRequest $request): RedirectResponse
+    private function save(StoreMemberRequest $request, string $formRoute): RedirectResponse
     {
         $member = DB::transaction(function () use ($request): Enquiry {
             $member = new Enquiry($request->memberAttributes());
@@ -103,6 +108,38 @@ class MemberController extends Controller
             return redirect()->route('gym.enquiries.index', ['search' => $member->mobile ?? $member->customer_name])->with('status', $message);
         }
 
-        return redirect()->route('gym.members.create')->with('status', $message.' You can add the next member.');
+        return redirect()->route($formRoute)->with('status', $message.' You can add the next member.');
+    }
+
+    /**
+     * Branches, staff and starting values for the member forms.
+     *
+     * @return array<string, mixed>
+     */
+    private function formData(Request $request, BranchContext $branchContext): array
+    {
+        $branchContext->gymOrFail();
+
+        $branches = $branchContext->branches();
+
+        return [
+            'values' => [
+                'branch_id' => $branchContext->selected()?->id ?? ($branches->count() === 1 ? $branches->first()->id : null),
+                'country_code' => '+91',
+                'alternate_country_code' => '+91',
+                'mobile_withheld' => false,
+                'enquiry_date' => today()->toDateString(),
+                'client_rep_id' => $request->user()->id,
+                'member_status' => 'new_enquiry',
+                'source_promotion' => 'unknown',
+                'employment_status' => 'unknown',
+                'country' => 'India',
+                'interested_in' => [],
+            ],
+            'branches' => $branches,
+            'selectedBranch' => $branchContext->selected(),
+            'employees' => $branchContext->employees(),
+            'trainers' => $branchContext->trainers(),
+        ];
     }
 }

@@ -143,14 +143,7 @@
                 <span class="text-center text-xs font-semibold text-slate-400 uppercase xl:pt-9">or</span>
                 <div class="flex flex-col gap-2">
                     <x-form.input name="referred_member_code" :value="$values['referred_member_code'] ?? null" label="Member Id" placeholder="Enter Member Code" maxlength="32" />
-                    <div class="flex flex-wrap gap-2 text-xs">
-                        <a href="{{ route('gym.members.index') }}" target="_blank" class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 font-medium text-slate-700 hover:bg-slate-200">
-                            <x-admin.icon name="search" class="size-3" /> Lookup member code
-                        </a>
-                        <a href="{{ route('gym.enquiries.index') }}" target="_blank" class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 font-medium text-slate-700 hover:bg-slate-200">
-                            <x-admin.icon name="search" class="size-3" /> Lookup enquiry
-                        </a>
-                    </div>
+                    @include('gym.lookups.partials.buttons')
                 </div>
                 <span class="text-center text-xs font-semibold text-slate-400 uppercase xl:pt-9">or</span>
                 <x-form.input name="third_party_referral_name" :value="$values['third_party_referral_name'] ?? null" label="Third Party Referral Name" placeholder="Write third party referral name" maxlength="200" />
@@ -214,4 +207,6 @@
             @endif
         </div>
     </form>
+
+    @include('gym.lookups.partials.dialog')
 </x-layouts.admin>
