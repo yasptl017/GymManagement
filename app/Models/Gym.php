@@ -54,4 +54,12 @@ class Gym extends Model
     {
         return $this->hasMany(MembershipPlan::class);
     }
+
+    /**
+     * @return HasMany<Coupon, $this>
+     */
+    public function coupons(): HasMany
+    {
+        return $this->hasMany(Coupon::class);
+    }
 }

@@ -169,12 +169,14 @@ document.addEventListener('change', (event) => {
 // Form helpers -------------------------------------------------------------
 
 // data-show-if="checkboxName" or "fieldName=value": show the element only while the condition holds.
-// Works for radio and checkbox groups ("categories[]=personal_training"); a leading "!" inverts it.
+// Works for radio and checkbox groups ("categories[]=personal_training"); a leading "!" inverts it,
+// and "fieldName=a|b" matches any of the listed values.
 function syncConditionalFields() {
     document.querySelectorAll('[data-show-if]').forEach((element) => {
         const condition = element.dataset.showIf;
         const isNegated = condition.startsWith('!');
-        const [name, expected] = condition.replace(/^!/, '').split('=');
+        const [name, expectedList] = condition.replace(/^!/, '').split('=');
+        const expected = expectedList?.split('|');
         const fields = [...document.querySelectorAll(`[name="${name}"]`)];
 
         if (fields.length === 0) {
@@ -185,9 +187,9 @@ function syncConditionalFields() {
 
         if (['checkbox', 'radio'].includes(fields[0].type)) {
             const checkedValues = fields.filter((field) => field.checked).map((field) => field.value);
-            isMatch = expected === undefined ? checkedValues.length > 0 : checkedValues.includes(expected);
+            isMatch = expected === undefined ? checkedValues.length > 0 : checkedValues.some((value) => expected.includes(value));
         } else {
-            isMatch = fields[0].value === expected;
+            isMatch = expected?.includes(fields[0].value) ?? false;
         }
 
         element.classList.toggle('hidden', isMatch === isNegated);

@@ -98,6 +98,8 @@ class AdminPanel
                     ['label' => 'Membership Plans', 'url' => route('gym.membership-plans.index'), 'active' => request()->routeIs('gym.membership-plans.index')],
                     ['label' => 'Add Membership Plan', 'url' => route('gym.membership-plans.create'), 'active' => request()->routeIs('gym.membership-plans.create')],
                     ['label' => 'Subscriptions', 'url' => route('gym.subscriptions.index'), 'active' => request()->routeIs('gym.subscriptions.*')],
+                    ['label' => 'Add Coupon', 'url' => route('gym.coupons.create'), 'active' => request()->routeIs('gym.coupons.create')],
+                    ['label' => 'My Coupons', 'url' => route('gym.coupons.index'), 'active' => request()->routeIs('gym.coupons.index')],
                     ...self::placeholders(['Renewals', 'Freeze Requests']),
                 ]],
                 ['label' => 'Trainers & Staff', 'icon' => 'shield', 'children' => self::placeholders(['Trainers', 'Staff', 'Staff Attendance'])],

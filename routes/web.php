@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\GymController as AdminGymController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\ClientReferralController;
+use App\Http\Controllers\Gym\CouponController;
 use App\Http\Controllers\Gym\CurrentBranchController;
 use App\Http\Controllers\Gym\DashboardController as GymDashboardController;
 use App\Http\Controllers\Gym\EnquiryAnalysisController;
@@ -74,6 +75,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/membership-plans', [MembershipPlanController::class, 'index'])->name('membership-plans.index');
         Route::get('/membership-plans/create', [MembershipPlanController::class, 'create'])->name('membership-plans.create');
         Route::post('/membership-plans', [MembershipPlanController::class, 'store'])->name('membership-plans.store');
+        Route::get('/coupons', [CouponController::class, 'index'])->name('coupons.index');
+        Route::get('/coupons/create', [CouponController::class, 'create'])->name('coupons.create');
+        Route::post('/coupons', [CouponController::class, 'store'])->name('coupons.store');
         Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
         Route::get('/subscriptions/export', [SubscriptionController::class, 'export'])->name('subscriptions.export');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
