@@ -97,6 +97,7 @@ class AdminPanel
                 ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => [
                     ['label' => 'Membership Plans', 'url' => route('gym.membership-plans.index'), 'active' => request()->routeIs('gym.membership-plans.index')],
                     ['label' => 'Add Membership Plan', 'url' => route('gym.membership-plans.create'), 'active' => request()->routeIs('gym.membership-plans.create')],
+                    ['label' => 'Subscriptions', 'url' => route('gym.subscriptions.index'), 'active' => request()->routeIs('gym.subscriptions.*')],
                     ...self::placeholders(['Renewals', 'Freeze Requests']),
                 ]],
                 ['label' => 'Trainers & Staff', 'icon' => 'shield', 'children' => self::placeholders(['Trainers', 'Staff', 'Staff Attendance'])],

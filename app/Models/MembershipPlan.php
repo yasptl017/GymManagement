@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class MembershipPlan extends Model
@@ -115,5 +116,15 @@ class MembershipPlan extends Model
     public function trainers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'membership_plan_trainer', 'membership_plan_id', 'trainer_id');
+    }
+
+    /**
+     * Times this plan has been sold.
+     *
+     * @return HasMany<Subscription, $this>
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
     }
 }

@@ -240,4 +240,14 @@ class Enquiry extends Model
     {
         return $this->hasOne(EnquiryFollowUp::class)->latestOfMany();
     }
+
+    /**
+     * Membership plans sold to this member.
+     *
+     * @return HasMany<Subscription, $this>
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
 }

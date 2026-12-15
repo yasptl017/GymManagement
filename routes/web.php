@@ -21,6 +21,7 @@ use App\Http\Controllers\Gym\LookupController;
 use App\Http\Controllers\Gym\MemberBirthdayController;
 use App\Http\Controllers\Gym\MemberController;
 use App\Http\Controllers\Gym\MembershipPlanController;
+use App\Http\Controllers\Gym\SubscriptionController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
@@ -73,6 +74,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/membership-plans', [MembershipPlanController::class, 'index'])->name('membership-plans.index');
         Route::get('/membership-plans/create', [MembershipPlanController::class, 'create'])->name('membership-plans.create');
         Route::post('/membership-plans', [MembershipPlanController::class, 'store'])->name('membership-plans.store');
+        Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+        Route::get('/subscriptions/export', [SubscriptionController::class, 'export'])->name('subscriptions.export');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
         Route::put('/current-branch', [CurrentBranchController::class, 'update'])->name('current-branch.update');
     });
