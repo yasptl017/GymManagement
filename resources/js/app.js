@@ -209,15 +209,33 @@ function syncTotals() {
 document.addEventListener('input', syncTotals);
 syncTotals();
 
-// data-check-all="fieldName": a checkbox that ticks or clears every checkbox with that name.
+// data-check-all="fieldName": a checkbox that ticks or clears every visible checkbox with that name.
 document.addEventListener('change', (event) => {
     const checkAll = event.target.closest('[data-check-all]');
 
     if (checkAll) {
         document.querySelectorAll(`input[type="checkbox"][name="${checkAll.dataset.checkAll}"]`).forEach((checkbox) => {
-            checkbox.checked = checkAll.checked;
+            if (checkbox.closest('.hidden') === null) {
+                checkbox.checked = checkAll.checked;
+            }
         });
     }
+});
+
+// data-filter-rows="<container id>": a select that shows only the rows whose space-separated
+// data-categories include the chosen value; an empty choice shows every row.
+document.addEventListener('change', (event) => {
+    const filter = event.target.closest('[data-filter-rows]');
+
+    if (!filter) {
+        return;
+    }
+
+    document.getElementById(filter.dataset.filterRows)?.querySelectorAll('[data-categories]').forEach((row) => {
+        const categories = row.dataset.categories.split(' ');
+
+        row.classList.toggle('hidden', filter.value !== '' && !categories.includes(filter.value));
+    });
 });
 
 document.addEventListener('change', (event) => {

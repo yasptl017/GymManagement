@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\GymController as AdminGymController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\ClientReferralController;
+use App\Http\Controllers\Gym\ComboOfferController;
 use App\Http\Controllers\Gym\CouponController;
 use App\Http\Controllers\Gym\CurrentBranchController;
 use App\Http\Controllers\Gym\DashboardController as GymDashboardController;
@@ -78,6 +79,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/coupons', [CouponController::class, 'index'])->name('coupons.index');
         Route::get('/coupons/create', [CouponController::class, 'create'])->name('coupons.create');
         Route::post('/coupons', [CouponController::class, 'store'])->name('coupons.store');
+        Route::get('/combo-offers', [ComboOfferController::class, 'index'])->name('combo-offers.index');
+        Route::get('/combo-offers/create', [ComboOfferController::class, 'create'])->name('combo-offers.create');
+        Route::post('/combo-offers', [ComboOfferController::class, 'store'])->name('combo-offers.store');
         Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
         Route::get('/subscriptions/export', [SubscriptionController::class, 'export'])->name('subscriptions.export');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
