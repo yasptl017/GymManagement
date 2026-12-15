@@ -23,6 +23,7 @@ use App\Http\Controllers\Gym\LookupController;
 use App\Http\Controllers\Gym\MemberBirthdayController;
 use App\Http\Controllers\Gym\MemberController;
 use App\Http\Controllers\Gym\MembershipPlanController;
+use App\Http\Controllers\Gym\NotificationController;
 use App\Http\Controllers\Gym\SubscriptionController;
 use App\Http\Controllers\Gym\WhatsappApiController;
 use App\Http\Controllers\Gym\WhatsappSettingController;
@@ -84,6 +85,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/combo-offers', [ComboOfferController::class, 'index'])->name('combo-offers.index');
         Route::get('/combo-offers/create', [ComboOfferController::class, 'create'])->name('combo-offers.create');
         Route::post('/combo-offers', [ComboOfferController::class, 'store'])->name('combo-offers.store');
+        Route::get('/notifications/send', [NotificationController::class, 'create'])->name('notifications.create');
+        Route::post('/notifications/send', [NotificationController::class, 'store'])->middleware('throttle:20,1')->name('notifications.store');
         Route::get('/notifications/whatsapp', [WhatsappSettingController::class, 'edit'])->name('notifications.whatsapp.edit');
         Route::put('/notifications/whatsapp', [WhatsappSettingController::class, 'update'])->name('notifications.whatsapp.update');
         Route::get('/notifications/whatsapp-api', [WhatsappApiController::class, 'edit'])->name('notifications.whatsapp-api.edit');

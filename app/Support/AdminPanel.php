@@ -111,6 +111,7 @@ class AdminPanel
                     ]],
                 ]],
                 ['label' => 'Notifications', 'icon' => 'bell', 'children' => [
+                    ['label' => 'Notifications', 'url' => route('gym.notifications.create'), 'active' => request()->routeIs('gym.notifications.create')],
                     ['label' => 'WhatsApp Settings', 'url' => route('gym.notifications.whatsapp.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp.*')],
                     ['label' => 'WhatsApp API', 'url' => route('gym.notifications.whatsapp-api.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp-api.*')],
                 ]],

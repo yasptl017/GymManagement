@@ -65,6 +65,14 @@ class Gym extends Model
     }
 
     /**
+     * @return HasMany<AppNotification, $this>
+     */
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class);
+    }
+
+    /**
      * @return HasOne<WhatsappSetting, $this>
      */
     public function whatsappSetting(): HasOne

@@ -223,6 +223,20 @@ document.addEventListener('change', (event) => {
     }
 });
 
+// data-char-count="<field id>": shows how many characters the field holds out of its maxlength.
+function syncCharCounts() {
+    document.querySelectorAll('[data-char-count]').forEach((counter) => {
+        const field = document.getElementById(counter.dataset.charCount);
+
+        if (field) {
+            counter.textContent = `${field.value.length} / ${field.maxLength}`;
+        }
+    });
+}
+
+document.addEventListener('input', syncCharCounts);
+syncCharCounts();
+
 // data-filter-rows="<container id>": a select that shows only the rows whose space-separated
 // data-categories include the chosen value; an empty choice shows every row.
 document.addEventListener('change', (event) => {
