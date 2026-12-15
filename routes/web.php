@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\GymController as AdminGymController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Gym\AppointmentController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\ClientReferralController;
 use App\Http\Controllers\Gym\ComboOfferController;
@@ -85,6 +86,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/combo-offers', [ComboOfferController::class, 'index'])->name('combo-offers.index');
         Route::get('/combo-offers/create', [ComboOfferController::class, 'create'])->name('combo-offers.create');
         Route::post('/combo-offers', [ComboOfferController::class, 'store'])->name('combo-offers.store');
+        Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+        Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+        Route::put('/appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
+        Route::delete('/appointments/{appointment}', [AppointmentController::class, 'destroy'])->name('appointments.destroy');
         Route::get('/notifications/send', [NotificationController::class, 'create'])->name('notifications.create');
         Route::post('/notifications/send', [NotificationController::class, 'store'])->middleware('throttle:20,1')->name('notifications.store');
         Route::get('/notifications/whatsapp', [WhatsappSettingController::class, 'edit'])->name('notifications.whatsapp.edit');
