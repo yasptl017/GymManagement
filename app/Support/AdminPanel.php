@@ -110,6 +110,10 @@ class AdminPanel
                         ['label' => 'My Combo Offers', 'url' => route('gym.combo-offers.index'), 'active' => request()->routeIs('gym.combo-offers.index')],
                     ]],
                 ]],
+                ['label' => 'Notifications', 'icon' => 'bell', 'children' => [
+                    ['label' => 'WhatsApp Settings', 'url' => route('gym.notifications.whatsapp.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp.*')],
+                    ['label' => 'WhatsApp API', 'url' => route('gym.notifications.whatsapp-api.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp-api.*')],
+                ]],
                 ['label' => 'Trainers & Staff', 'icon' => 'shield', 'children' => self::placeholders(['Trainers', 'Staff', 'Staff Attendance'])],
                 ['label' => 'Classes', 'icon' => 'clock', 'children' => self::placeholders(['Timetable', 'Bookings'])],
                 ['label' => 'Payments', 'icon' => 'document', 'children' => self::placeholders(['Invoices', 'Payments', 'Expenses'])],

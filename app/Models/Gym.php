@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['name', 'email', 'phone'])]
 class Gym extends Model
@@ -61,6 +62,14 @@ class Gym extends Model
     public function coupons(): HasMany
     {
         return $this->hasMany(Coupon::class);
+    }
+
+    /**
+     * @return HasOne<WhatsappSetting, $this>
+     */
+    public function whatsappSetting(): HasOne
+    {
+        return $this->hasOne(WhatsappSetting::class);
     }
 
     /**
