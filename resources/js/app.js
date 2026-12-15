@@ -373,6 +373,21 @@ document.addEventListener('click', (event) => {
 
 document.querySelectorAll('dialog[data-open-on-load]').forEach((dialog) => dialog.showModal());
 
+// data-implies="<radio group name>": choosing this radio also picks "Yes" (value 1) in that group.
+document.addEventListener('change', (event) => {
+    const radio = event.target.closest('input[data-implies]');
+
+    if (!radio?.checked) {
+        return;
+    }
+
+    const implied = radio.form?.querySelector(`input[name="${CSS.escape(radio.dataset.implies)}"][value="1"]`);
+
+    if (implied) {
+        implied.checked = true;
+    }
+});
+
 // Quick follow-up: point the shared dialog's form at the chosen enquiry.
 document.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-follow-up-for]');

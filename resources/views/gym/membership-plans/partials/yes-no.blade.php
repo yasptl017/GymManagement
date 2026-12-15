@@ -8,7 +8,7 @@
     <div class="flex flex-wrap gap-2">
         @foreach (['1' => 'Yes', '0' => 'No'] as $optionValue => $optionLabel)
             <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-checked:text-indigo-700">
-                <input type="radio" name="{{ $name }}" value="{{ $optionValue }}" @checked($isYes === ($optionValue === '1')) class="accent-indigo-600">
+                <input type="radio" name="{{ $name }}" value="{{ $optionValue }}" @checked($isYes === ((string) $optionValue === '1')) class="accent-indigo-600">
                 {{ $optionLabel }}
             </label>
         @endforeach

@@ -4,12 +4,13 @@ namespace Database\Seeders;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\TrainerOptions;
 use Illuminate\Database\Seeder;
 
 class GymOwnerSeeder extends Seeder
 {
     /**
-     * Create a demo gym owner with a gym, three branches, two trainers and a staff member for local development.
+     * Create a demo gym owner with a gym, three branches, two trainers (with profiles) and a staff member for local development.
      *
      * The password is only set when the account is first created, so re-seeding
      * never overwrites a password that has since been changed.
@@ -45,8 +46,8 @@ class GymOwnerSeeder extends Seeder
         }
 
         $team = [
-            ['name' => 'Shubh Raval', 'email' => 'shubh.trainer@example.com', 'role' => UserRole::Trainer],
-            ['name' => 'Prince Yogi', 'email' => 'prince.trainer@example.com', 'role' => UserRole::Trainer],
+            ['name' => 'Shubh Raval', 'email' => 'shubh.trainer@example.com', 'role' => UserRole::Trainer, 'mobile' => '9328529238', 'employee_type' => 'general_trainer'],
+            ['name' => 'Prince Yogi', 'email' => 'prince.trainer@example.com', 'role' => UserRole::Trainer, 'mobile' => '8401307762', 'employee_type' => 'head_trainer'],
             ['name' => 'Yogesh Zala', 'email' => 'yogesh.staff@example.com', 'role' => UserRole::Staff],
         ];
 
@@ -62,6 +63,27 @@ class GymOwnerSeeder extends Seeder
             }
 
             $user->forceFill(['role' => $member['role'], 'gym_id' => $gym->id])->save();
+
+            if ($member['role'] === UserRole::Trainer && ! $user->trainerProfile()->exists()) {
+                [$firstName, $lastName] = explode(' ', $member['name'], 2);
+
+                $profile = $user->trainerProfile()->make([
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'mobile' => $member['mobile'],
+                    'date_of_birth' => '2002-07-27',
+                    'gender' => 'male',
+                    'experience_years' => 4,
+                    'employee_type' => $member['employee_type'],
+                    'working_hours' => ['monday' => [['from' => '06:00', 'to' => '10:00'], ['from' => '17:00', 'to' => '21:00']]],
+                    'categories' => ['weight_training', 'personal_training'],
+                    'app_permissions' => TrainerOptions::defaultPermissions(),
+                    'city' => 'Ahmedabad',
+                    'country' => 'India',
+                ]);
+                $profile->branch_id = $gym->branches()->orderBy('id')->value('id');
+                $profile->save();
+            }
         }
     }
 }

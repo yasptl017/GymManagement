@@ -59,7 +59,7 @@ class BranchContext
     }
 
     /**
-     * Everyone who works for the gym: the owner first, then trainers and staff by name.
+     * Everyone who works for the gym: the owner first, then trainers and staff by name. Deactivated trainers are left out.
      *
      * @return Collection<int, User>
      */
@@ -76,7 +76,7 @@ class BranchContext
         }
 
         return $this->employees = collect([$this->request->user()])
-            ->merge($gym->staff()->orderBy('name')->get())
+            ->merge($gym->staff()->whereDoesntHave('trainerProfile', fn ($query) => $query->deactivated())->orderBy('name')->get())
             ->values();
     }
 

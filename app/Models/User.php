@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -64,6 +66,36 @@ class User extends Authenticatable
     public function employer(): BelongsTo
     {
         return $this->belongsTo(Gym::class, 'gym_id');
+    }
+
+    /**
+     * The trainer's details (trainers added from the Add Trainer page only).
+     *
+     * @return HasOne<TrainerProfile, $this>
+     */
+    public function trainerProfile(): HasOne
+    {
+        return $this->hasOne(TrainerProfile::class);
+    }
+
+    /**
+     * The trainer's check ins, newest first.
+     *
+     * @return HasMany<TrainerAttendance, $this>
+     */
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(TrainerAttendance::class)->latest('checked_in_at');
+    }
+
+    /**
+     * Membership plans the trainer is assigned to.
+     *
+     * @return BelongsToMany<MembershipPlan, $this>
+     */
+    public function trainedPlans(): BelongsToMany
+    {
+        return $this->belongsToMany(MembershipPlan::class, 'membership_plan_trainer', 'trainer_id', 'membership_plan_id');
     }
 
     /**
