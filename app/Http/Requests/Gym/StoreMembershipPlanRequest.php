@@ -131,15 +131,7 @@ class StoreMembershipPlanRequest extends FormRequest
     }
 
     /**
-     * Whether the plan includes personal training, which is what trainers and sessions apply to.
-     */
-    public function isPersonalTraining(): bool
-    {
-        return in_array(MembershipPlanOptions::PersonalTrainingCategory, $this->validated('categories'), true);
-    }
-
-    /**
-     * The validated plan as MembershipPlan attributes, dropping settings that do not apply.
+     * The validated plan as MembershipPlan attributes, dropping pricing from free trials.
      *
      * @return array<string, mixed>
      */
@@ -150,11 +142,6 @@ class StoreMembershipPlanRequest extends FormRequest
         $attributes['allow_class_booking_in_app'] ??= false;
         $attributes['is_one_time'] ??= false;
 
-        if (! $this->isPersonalTraining()) {
-            $attributes['session_count'] = 0;
-            $attributes['show_unlimited_sessions'] = false;
-        }
-
         if ($attributes['is_free_trial']) {
             $attributes['price'] = 0;
             $attributes['discounted_price'] = null;
@@ -164,12 +151,12 @@ class StoreMembershipPlanRequest extends FormRequest
     }
 
     /**
-     * The trainers to assign: only personal training plans have them.
+     * The trainers to assign to the plan.
      *
      * @return list<int>
      */
     public function trainerIds(): array
     {
-        return $this->isPersonalTraining() ? array_map('intval', $this->validated('trainer_ids') ?? []) : [];
+        return array_map('intval', $this->validated('trainer_ids') ?? []);
     }
 }

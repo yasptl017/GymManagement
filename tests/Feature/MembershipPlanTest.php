@@ -107,20 +107,12 @@ test('a personal training plan keeps its trainers and sessions', function () {
         ->and($plan->show_unlimited_sessions)->toBeTrue();
 });
 
-test('trainers and sessions are dropped from plans without personal training', function () {
+test('the assign trainer section is shown without choosing a category first', function () {
     $this->actingAs($this->owner)
-        ->post(route('gym.membership-plans.store'), planForm([
-            'trainer_ids' => [$this->trainer->id],
-            'session_count' => '12',
-            'show_unlimited_sessions' => '1',
-        ]))
-        ->assertSessionHasNoErrors();
-
-    $plan = MembershipPlan::sole();
-
-    expect($plan->trainers)->toBeEmpty()
-        ->and($plan->session_count)->toBe(0)
-        ->and($plan->show_unlimited_sessions)->toBeFalse();
+        ->get(route('gym.membership-plans.create'))
+        ->assertSee('Select a trainer only if it&#039;s a personal training membership.', false)
+        ->assertSee('name="trainer_ids[]" value="'.$this->trainer->id.'"', false)
+        ->assertDontSee('data-show-if="categories[]', false);
 });
 
 test('a free trial plan needs no price', function () {

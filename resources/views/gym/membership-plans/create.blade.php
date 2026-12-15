@@ -5,7 +5,6 @@
     $isOn = fn (string $name): bool => filter_var(old($name, $values[$name] ?? false), FILTER_VALIDATE_BOOLEAN);
     $selectedCategories = old('categories', []);
     $selectedTrainers = array_map('intval', old('trainer_ids', []));
-    $isPersonalTraining = in_array(MembershipPlanOptions::PersonalTrainingCategory, $selectedCategories, true);
     $optionalTextFields = ['appointment_type', ...array_keys(StoreMembershipPlanRequest::TEXT_SECTIONS)];
     $showOptionalFields = $errors->hasAny(['app_sequence', 'image', ...$optionalTextFields])
         || collect($optionalTextFields)->contains(fn (string $field): bool => filled(old($field)));
@@ -60,37 +59,35 @@
         </x-form.section>
 
         {{-- Personal training --}}
-        <div data-show-if="categories[]={{ MembershipPlanOptions::PersonalTrainingCategory }}" @class(['hidden' => ! $isPersonalTraining])>
-            <x-form.section title="Assign Trainer" description="Select trainers only if it's a personal training membership." icon="dumbbell">
-                <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
-                    <legend class="mb-1.5 text-sm font-medium text-slate-700">Trainers</legend>
-                    @if ($trainers->isEmpty())
-                        <p class="text-sm text-slate-500">No trainers are on your team yet.</p>
-                    @else
-                        <div class="flex flex-wrap gap-2">
-                            <label class="{{ $checkboxClass }} font-medium">
-                                <input type="checkbox" data-check-all="trainer_ids[]" @checked($trainers->count() > 0 && count($selectedTrainers) === $trainers->count()) class="size-4 rounded accent-indigo-600">
-                                Select All
+        <x-form.section title="Assign Trainer" description="Select a trainer only if it's a personal training membership." icon="dumbbell">
+            <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
+                <legend class="mb-1.5 text-sm font-medium text-slate-700">Trainers</legend>
+                @if ($trainers->isEmpty())
+                    <p class="text-sm text-slate-500">No trainers are on your team yet.</p>
+                @else
+                    <div class="flex flex-wrap gap-2">
+                        <label class="{{ $checkboxClass }} font-medium">
+                            <input type="checkbox" data-check-all="trainer_ids[]" @checked($trainers->count() > 0 && count($selectedTrainers) === $trainers->count()) class="size-4 rounded accent-indigo-600">
+                            Select All
+                        </label>
+                        @foreach ($trainers as $trainer)
+                            <label class="{{ $checkboxClass }}">
+                                <input type="checkbox" name="trainer_ids[]" value="{{ $trainer->id }}" @checked(in_array($trainer->id, $selectedTrainers, true)) class="size-4 rounded accent-indigo-600">
+                                {{ $trainer->name }}
                             </label>
-                            @foreach ($trainers as $trainer)
-                                <label class="{{ $checkboxClass }}">
-                                    <input type="checkbox" name="trainer_ids[]" value="{{ $trainer->id }}" @checked(in_array($trainer->id, $selectedTrainers, true)) class="size-4 rounded accent-indigo-600">
-                                    {{ $trainer->name }}
-                                </label>
-                            @endforeach
-                        </div>
-                    @endif
-                    <x-form.error name="trainer_ids" />
-                    <x-form.error name="trainer_ids.*" />
-                </fieldset>
+                        @endforeach
+                    </div>
+                @endif
+                <x-form.error name="trainer_ids" />
+                <x-form.error name="trainer_ids.*" />
+            </fieldset>
 
-                <x-form.input name="session_count" label="Session Count" type="number" min="0" max="9999" :value="$values['session_count']" placeholder="Total Session Count" data-digits-only />
-                <label class="flex cursor-pointer items-center gap-2 self-end rounded-lg px-1 py-2 text-sm text-slate-700">
-                    <input type="checkbox" name="show_unlimited_sessions" value="1" @checked($isOn('show_unlimited_sessions')) class="size-4 rounded border-slate-300 accent-indigo-600">
-                    Show Unlimited Sessions in App
-                </label>
-            </x-form.section>
-        </div>
+            <x-form.input name="session_count" label="Session Count" type="number" min="0" max="9999" :value="$values['session_count']" placeholder="Total Session Count" data-digits-only />
+            <label class="flex cursor-pointer items-center gap-2 self-end rounded-lg px-1 py-2 text-sm text-slate-700">
+                <input type="checkbox" name="show_unlimited_sessions" value="1" @checked($isOn('show_unlimited_sessions')) class="size-4 rounded border-slate-300 accent-indigo-600">
+                Show Unlimited Sessions in App
+            </label>
+        </x-form.section>
 
         {{-- Client app configuration --}}
         <x-form.section title="Client App Configuration" description="How the plan behaves in the members' app." icon="phone">
