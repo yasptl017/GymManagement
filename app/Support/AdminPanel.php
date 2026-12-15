@@ -94,7 +94,11 @@ class AdminPanel
                     ['label' => 'Client Referrals', 'url' => route('gym.members.referrals'), 'active' => request()->routeIs('gym.members.referrals')],
                     ['label' => 'Member Birthday', 'url' => route('gym.members.birthdays'), 'active' => request()->routeIs('gym.members.birthdays')],
                 ]],
-                ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => self::placeholders(['Plans', 'Renewals', 'Freeze Requests'])],
+                ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => [
+                    ['label' => 'Membership Plans', 'url' => route('gym.membership-plans.index'), 'active' => request()->routeIs('gym.membership-plans.index')],
+                    ['label' => 'Add Membership Plan', 'url' => route('gym.membership-plans.create'), 'active' => request()->routeIs('gym.membership-plans.create')],
+                    ...self::placeholders(['Renewals', 'Freeze Requests']),
+                ]],
                 ['label' => 'Trainers & Staff', 'icon' => 'shield', 'children' => self::placeholders(['Trainers', 'Staff', 'Staff Attendance'])],
                 ['label' => 'Classes', 'icon' => 'clock', 'children' => self::placeholders(['Timetable', 'Bookings'])],
                 ['label' => 'Payments', 'icon' => 'document', 'children' => self::placeholders(['Invoices', 'Payments', 'Expenses'])],

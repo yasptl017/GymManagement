@@ -44,4 +44,14 @@ class Gym extends Model
     {
         return $this->hasMany(Branch::class);
     }
+
+    /**
+     * Membership plans the gym sells at all its branches.
+     *
+     * @return HasMany<MembershipPlan, $this>
+     */
+    public function membershipPlans(): HasMany
+    {
+        return $this->hasMany(MembershipPlan::class);
+    }
 }

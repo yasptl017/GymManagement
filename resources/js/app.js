@@ -169,19 +169,54 @@ document.addEventListener('change', (event) => {
 // Form helpers -------------------------------------------------------------
 
 // data-show-if="checkboxName" or "fieldName=value": show the element only while the condition holds.
+// Works for radio and checkbox groups ("categories[]=personal_training"); a leading "!" inverts it.
 function syncConditionalFields() {
     document.querySelectorAll('[data-show-if]').forEach((element) => {
-        const [name, expected] = element.dataset.showIf.split('=');
-        const field = document.querySelector(`[name="${name}"]`);
+        const condition = element.dataset.showIf;
+        const isNegated = condition.startsWith('!');
+        const [name, expected] = condition.replace(/^!/, '').split('=');
+        const fields = [...document.querySelectorAll(`[name="${name}"]`)];
 
-        if (!field) {
+        if (fields.length === 0) {
             return;
         }
 
-        const isVisible = field.type === 'checkbox' ? field.checked : field.value === expected;
-        element.classList.toggle('hidden', !isVisible);
+        let isMatch;
+
+        if (['checkbox', 'radio'].includes(fields[0].type)) {
+            const checkedValues = fields.filter((field) => field.checked).map((field) => field.value);
+            isMatch = expected === undefined ? checkedValues.length > 0 : checkedValues.includes(expected);
+        } else {
+            isMatch = fields[0].value === expected;
+        }
+
+        element.classList.toggle('hidden', isMatch === isNegated);
     });
 }
+
+// data-total-of="priceId,discountId": show what the customer pays, the discounted price when given.
+function syncTotals() {
+    document.querySelectorAll('[data-total-of]').forEach((output) => {
+        const [price, discount] = output.dataset.totalOf.split(',').map((id) => document.getElementById(id)?.value ?? '');
+        const total = discount !== '' ? discount : price;
+
+        output.value = total === '' ? '' : Number(total).toFixed(2);
+    });
+}
+
+document.addEventListener('input', syncTotals);
+syncTotals();
+
+// data-check-all="fieldName": a checkbox that ticks or clears every checkbox with that name.
+document.addEventListener('change', (event) => {
+    const checkAll = event.target.closest('[data-check-all]');
+
+    if (checkAll) {
+        document.querySelectorAll(`input[type="checkbox"][name="${checkAll.dataset.checkAll}"]`).forEach((checkbox) => {
+            checkbox.checked = checkAll.checked;
+        });
+    }
+});
 
 document.addEventListener('change', (event) => {
     syncConditionalFields();

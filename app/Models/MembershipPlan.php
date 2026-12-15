@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\MembershipPlanOptions;
+use Database\Factories\MembershipPlanFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
+
+class MembershipPlan extends Model
+{
+    /** @use HasFactory<MembershipPlanFactory> */
+    use HasFactory;
+
+    /**
+     * Gym, creator and image are set explicitly by the controller, never from request input.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name', 'description', 'categories', 'show_in_app', 'restrict_buy_in_app', 'allow_class_booking_in_app',
+        'app_sequence', 'session_count', 'show_unlimited_sessions', 'disable_messages_and_follow_ups',
+        'terms_and_conditions', 'tenure', 'tenure_unit', 'is_one_time', 'freeze_days', 'is_free_trial',
+        'price', 'discounted_price', 'faqs', 'guidelines', 'dos_and_donts', 'shopping_list', 'snack_list',
+        'activities', 'other_text', 'appointment_type',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'categories' => 'array',
+            'tenure' => 'integer',
+            'freeze_days' => 'integer',
+            'session_count' => 'integer',
+            'app_sequence' => 'integer',
+            'show_in_app' => 'boolean',
+            'restrict_buy_in_app' => 'boolean',
+            'allow_class_booking_in_app' => 'boolean',
+            'show_unlimited_sessions' => 'boolean',
+            'disable_messages_and_follow_ups' => 'boolean',
+            'is_one_time' => 'boolean',
+            'is_free_trial' => 'boolean',
+            'price' => 'decimal:2',
+            'discounted_price' => 'decimal:2',
+        ];
+    }
+
+    /**
+     * What the customer pays: the discounted price when there is one.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function totalPrice(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->discounted_price ?? $this->price);
+    }
+
+    /**
+     * The plan's length, e.g. "3 Months" or "1 Day".
+     *
+     * @return Attribute<string, never>
+     */
+    protected function tenureLabel(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $unit = MembershipPlanOptions::label('tenure_unit', $this->tenure_unit);
+
+            return $this->tenure.' '.($this->tenure === 1 ? Str::singular($unit) : $unit);
+        });
+    }
+
+    /**
+     * The category labels, in the order they are offered.
+     *
+     * @return Attribute<list<string>, never>
+     */
+    protected function categoryLabels(): Attribute
+    {
+        return Attribute::get(fn (): array => array_values(array_intersect_key(
+            MembershipPlanOptions::categories(),
+            array_flip($this->categories ?? []),
+        )));
+    }
+
+    /**
+     * @return BelongsTo<Gym, $this>
+     */
+    public function gym(): BelongsTo
+    {
+        return $this->belongsTo(Gym::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Trainers who take the plan's personal training sessions.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function trainers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'membership_plan_trainer', 'membership_plan_id', 'trainer_id');
+    }
+}
