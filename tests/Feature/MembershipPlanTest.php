@@ -187,3 +187,18 @@ test('members cannot manage membership plans', function () {
     $this->actingAs($member)->get(route('gym.membership-plans.index'))->assertForbidden();
     $this->actingAs($member)->post(route('gym.membership-plans.store'), planForm())->assertForbidden();
 });
+
+test('the memberships menu groups its pages into sub menus', function () {
+    $response = $this->actingAs($this->owner)->get(route('gym.coupons.index'))->assertOk();
+
+    $response->assertSeeInOrder([
+        'Memberships',
+        'Membership', 'My Membership Plans', 'Add Membership Plan',
+        'Subscriptions',
+        'Coupons', 'Add Coupon', 'My Coupons',
+        'Combos', 'Add Combo Offer', 'My Combo Offers',
+    ]);
+
+    expect(preg_match_all('/class="sidebar-subgroup"\s+data-open/', $response->getContent()))->toBe(1);
+    expect($response->getContent())->toMatch('/aria-current="page"[^>]*>\s*My Coupons<\/a>/');
+});

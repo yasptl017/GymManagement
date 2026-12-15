@@ -32,7 +32,9 @@
             @foreach ($panel['navigation'] as $item)
                 @php
                     $hasChildren = isset($item['children']);
-                    $isActive = $hasChildren ? collect($item['children'])->contains('active', true) : $item['active'];
+                    $isActive = $hasChildren
+                        ? collect($item['children'])->flatMap(fn (array $child): array => $child['children'] ?? [$child])->contains('active', true)
+                        : $item['active'];
                 @endphp
 
                 <li class="sidebar-item relative" @if ($hasChildren && $isActive) data-open @endif>
@@ -57,6 +59,40 @@
                                 <p class="hidden px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 lg:sidebar-collapsed:block">{{ $item['label'] }}</p>
                                 <ul class="mt-1 ml-5 flex flex-col gap-0.5 border-l border-slate-200 pl-3 lg:sidebar-collapsed:m-0 lg:sidebar-collapsed:border-0 lg:sidebar-collapsed:p-0">
                                     @foreach ($item['children'] as $child)
+                                        @if (isset($child['children']))
+                                            @php($isGroupActive = collect($child['children'])->contains('active', true))
+                                            <li class="sidebar-subgroup" @if ($isGroupActive) data-open @endif>
+                                                <button
+                                                    type="button"
+                                                    data-submenu-trigger
+                                                    aria-expanded="{{ $isGroupActive ? 'true' : 'false' }}"
+                                                    @class([
+                                                        'group flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors',
+                                                        'font-medium text-indigo-700' => $isGroupActive,
+                                                        'text-slate-600 hover:bg-slate-100 hover:text-slate-900' => ! $isGroupActive,
+                                                    ])
+                                                >
+                                                    <span class="flex-1 truncate">{{ $child['label'] }}</span>
+                                                    <x-admin.icon name="chevron-down" class="size-3.5 text-slate-400 transition-transform group-aria-expanded:rotate-180" />
+                                                </button>
+                                                <ul class="sidebar-submenu mt-0.5 ml-3 flex-col gap-0.5 border-l border-slate-200 pl-3">
+                                                    @foreach ($child['children'] as $link)
+                                                        <li>
+                                                            <a
+                                                                href="{{ $link['url'] }}"
+                                                                @if ($link['active']) aria-current="page" @endif
+                                                                @class([
+                                                                    'block truncate rounded-md px-3 py-1.5 text-sm transition-colors',
+                                                                    'bg-indigo-50 font-medium text-indigo-700' => $link['active'],
+                                                                    'text-slate-600 hover:bg-slate-100 hover:text-slate-900' => ! $link['active'],
+                                                                ])
+                                                            >{{ $link['label'] }}</a>
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            </li>
+                                            @continue
+                                        @endif
                                         <li>
                                             <a
                                                 href="{{ $child['url'] }}"

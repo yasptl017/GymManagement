@@ -5,8 +5,9 @@ namespace App\Support;
 /**
  * Per-panel configuration for the shared admin layout (sidebar, search and top bar).
  *
- * @phpstan-type NavChild array{label: string, url: string, active: bool}
- * @phpstan-type NavItem array{label: string, icon: string, url?: string, active?: bool, children?: list<NavChild>}
+ * @phpstan-type NavLink array{label: string, url: string, active: bool}
+ * @phpstan-type NavGroup array{label: string, children: list<NavLink>}
+ * @phpstan-type NavItem array{label: string, icon: string, url?: string, active?: bool, children?: list<NavLink|NavGroup>}
  * @phpstan-type Notification array{title: string, body: string, time: string}
  * @phpstan-type PanelConfig array{subtitle: string, home: string, navigation: list<NavItem>, search: array{action: string, placeholder: string}, notifications: list<Notification>, notifications_link: array{label: string, url: string}, branch_switcher: bool}
  */
@@ -95,14 +96,19 @@ class AdminPanel
                     ['label' => 'Member Birthday', 'url' => route('gym.members.birthdays'), 'active' => request()->routeIs('gym.members.birthdays')],
                 ]],
                 ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => [
-                    ['label' => 'Membership Plans', 'url' => route('gym.membership-plans.index'), 'active' => request()->routeIs('gym.membership-plans.index')],
-                    ['label' => 'Add Membership Plan', 'url' => route('gym.membership-plans.create'), 'active' => request()->routeIs('gym.membership-plans.create')],
+                    ['label' => 'Membership', 'children' => [
+                        ['label' => 'My Membership Plans', 'url' => route('gym.membership-plans.index'), 'active' => request()->routeIs('gym.membership-plans.index')],
+                        ['label' => 'Add Membership Plan', 'url' => route('gym.membership-plans.create'), 'active' => request()->routeIs('gym.membership-plans.create')],
+                    ]],
                     ['label' => 'Subscriptions', 'url' => route('gym.subscriptions.index'), 'active' => request()->routeIs('gym.subscriptions.*')],
-                    ['label' => 'Add Coupon', 'url' => route('gym.coupons.create'), 'active' => request()->routeIs('gym.coupons.create')],
-                    ['label' => 'My Coupons', 'url' => route('gym.coupons.index'), 'active' => request()->routeIs('gym.coupons.index')],
-                    ['label' => 'Add Combo Offer', 'url' => route('gym.combo-offers.create'), 'active' => request()->routeIs('gym.combo-offers.create')],
-                    ['label' => 'My Combo Offers', 'url' => route('gym.combo-offers.index'), 'active' => request()->routeIs('gym.combo-offers.index')],
-                    ...self::placeholders(['Renewals', 'Freeze Requests']),
+                    ['label' => 'Coupons', 'children' => [
+                        ['label' => 'Add Coupon', 'url' => route('gym.coupons.create'), 'active' => request()->routeIs('gym.coupons.create')],
+                        ['label' => 'My Coupons', 'url' => route('gym.coupons.index'), 'active' => request()->routeIs('gym.coupons.index')],
+                    ]],
+                    ['label' => 'Combos', 'children' => [
+                        ['label' => 'Add Combo Offer', 'url' => route('gym.combo-offers.create'), 'active' => request()->routeIs('gym.combo-offers.create')],
+                        ['label' => 'My Combo Offers', 'url' => route('gym.combo-offers.index'), 'active' => request()->routeIs('gym.combo-offers.index')],
+                    ]],
                 ]],
                 ['label' => 'Trainers & Staff', 'icon' => 'shield', 'children' => self::placeholders(['Trainers', 'Staff', 'Staff Attendance'])],
                 ['label' => 'Classes', 'icon' => 'clock', 'children' => self::placeholders(['Timetable', 'Bookings'])],

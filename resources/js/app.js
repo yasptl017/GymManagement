@@ -73,12 +73,13 @@ document.addEventListener('click', (event) => {
     const submenuTrigger = target.closest('[data-submenu-trigger]');
 
     if (submenuTrigger) {
-        // In collapsed mode the submenu opens on hover instead.
-        if (desktopQuery.matches && root.dataset.sidebar === 'collapsed') {
+        const item = submenuTrigger.closest('.sidebar-subgroup, .sidebar-item');
+
+        // In collapsed mode top-level menus open on hover instead; nested groups still toggle.
+        if (desktopQuery.matches && root.dataset.sidebar === 'collapsed' && item.matches('.sidebar-item')) {
             return;
         }
 
-        const item = submenuTrigger.closest('.sidebar-item');
         const isOpen = item.toggleAttribute('data-open');
         submenuTrigger.setAttribute('aria-expanded', String(isOpen));
 
