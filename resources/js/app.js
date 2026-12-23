@@ -1,3 +1,6 @@
+import './transformations';
+import './fitness-center';
+
 const root = document.documentElement;
 const desktopQuery = window.matchMedia('(min-width: 64rem)');
 const SIDEBAR_STORAGE_KEY = 'admin.sidebar';

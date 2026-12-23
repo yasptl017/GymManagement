@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['name', 'city', 'address', 'phone', 'is_active'])]
+#[Fillable(['name', 'city', 'address', 'phone', 'is_active', 'profile'])]
 class Branch extends Model
 {
     /** @use HasFactory<BranchFactory> */
@@ -23,6 +23,7 @@ class Branch extends Model
     {
         return [
             'is_active' => 'boolean',
+            'profile' => 'array',
         ];
     }
 
