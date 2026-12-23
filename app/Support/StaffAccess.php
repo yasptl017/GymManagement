@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\UserRole;
+use App\Models\StaffAccessControl;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+class StaffAccess
+{
+    private ?StaffAccessControl $control = null;
+
+    public function __construct(private Request $request) {}
+
+    public function isStaff(): bool
+    {
+        return $this->request->user()?->hasRole(UserRole::Staff) ?? false;
+    }
+
+    /** @return list<int> */
+    public function branchIds(): array
+    {
+        $profile = $this->request->user()?->staffProfile;
+        if (! $profile || ! $profile->isActive()) {
+            return [];
+        }
+
+        return DB::table('branch_staff_profile')->join('branches', 'branches.id', '=', 'branch_staff_profile.branch_id')
+            ->where('staff_profile_id', $profile->id)->where('branches.gym_id', $this->request->user()->gym_id)
+            ->pluck('branch_id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    private function control(): ?StaffAccessControl
+    {
+        return $this->control ??= StaffAccessControl::query()->where('gym_id', $this->request->user()?->gym_id)->first();
+    }
+
+    /** @return list<string> */
+    public function permissionsFor(string $employeeType): array
+    {
+        if ($employeeType === 'gym_owner') {
+            return StaffOptions::permissionKeys();
+        }
+
+        return $this->control()?->permissions[$employeeType] ?? [];
+    }
+
+    public function has(string $permission): bool
+    {
+        return in_array($permission, $this->permissionsFor($this->request->user()?->staffProfile?->employee_type ?? ''), true);
+    }
+
+    /** @param array<string, mixed> $parameters */
+    public function allows(string $name, array $parameters = [], ?string $bulkAction = null): bool
+    {
+        if (! $this->isStaff()) {
+            return $this->request->user()?->hasRole(UserRole::GymOwner) ?? false;
+        }
+        $profile = $this->request->user()->staffProfile;
+        if (! $profile?->isActive() || ! $this->request->user()->gym_id) {
+            return false;
+        }
+        if (in_array($name, ['gym.dashboard', 'gym.current-branch.update'], true)) {
+            return true;
+        }
+        if (str_starts_with($name, 'gym.staff.access.')) {
+            return false;
+        }
+
+        $parts = explode('.', $name);
+        $module = $parts[1] ?? '';
+        $action = end($parts);
+        $verb = match ($action) {
+            'create', 'store', 'quick-create', 'quick-store' => 'add',
+            'edit', 'update', 'stage', 'transfer' => 'edit',
+            'destroy' => 'delete',
+            'bulk' => $bulkAction === 'delete' ? 'delete' : 'edit',
+            default => 'view',
+        };
+        if ($module === 'staff') {
+            if (str_contains($name, '.targets.')) {
+                return $this->has('targets.'.($action === 'bulk' ? 'delete' : $verb));
+            }
+            return $this->has('staff.'.($action === 'bulk' || str_contains($name, '.attendance.') ? 'view' : $verb));
+        }
+        if ($module === 'fitness-center') {
+            if (str_contains($name, '.announcements.')) {
+                return $this->has(($parameters['kind'] ?? '') === 'rules' ? 'rules.enabled' : 'notices.enabled');
+            }
+            if (str_contains($name, '.feedback.')) {
+                return $this->has('feedback.enabled');
+            }
+            if (str_contains($name, '.devices.')) {
+                return $this->has('biometric.enabled');
+            }
+            return $this->has('fitness_center.'.$verb);
+        }
+        if (in_array($module, ['enquiries', 'follow-ups', 'members', 'lookups'], true)) {
+            $group = $module === 'members' || ($module === 'lookups' && $action === 'members') ? 'members' : 'enquiries';
+            if ($action === 'analysis') {
+                return $this->menuAllowed('Enquiry Analysis');
+            }
+            if ($action === 'export') {
+                $csv = $module === 'follow-ups' ? 'follow_up_page' : ($module === 'members' ? 'members_birthday_page' : 'enquiry_list_page');
+                return $this->has($group.'.view') && $this->has('csv.'.$csv);
+            }
+            return $this->has($group.'.'.$verb);
+        }
+
+        return match ($module) {
+            'trainers' => $this->has('trainers.'.($action === 'bulk' || str_contains($name, '.attendances.') ? 'view' : $verb)),
+            'leave-requests' => $this->has('trainers.leave'),
+            'transformations' => $this->has('transformations.enabled'),
+            'membership-plans', 'combo-offers' => $verb === 'view' ? $this->has('membership_plans.add') || $this->has('membership_plans.edit') : $this->has('membership_plans.'.$verb),
+            'subscriptions' => $this->has('subscriptions.billing'),
+            'coupons' => $this->has('coupons.enabled'),
+            'notifications' => $this->has('broadcast.enabled'),
+            'appointments' => $this->has('enquiries.'.$verb),
+            'branches' => $this->has('fitness_center.view'),
+            default => false,
+        };
+    }
+
+    public function menuAllowed(string $menu): bool
+    {
+        $role = $this->request->user()?->staffProfile?->employee_type;
+
+        return $role === 'gym_owner' || in_array($menu, $this->control()?->menu_access[$role] ?? [], true);
+    }
+
+    /** @param list<array<string, mixed>> $items
+     *  @return list<array<string, mixed>>
+     */
+    public function navigation(array $items): array
+    {
+        $result = [];
+        foreach ($items as $item) {
+            if (isset($item['children'])) {
+                $item['children'] = $this->navigation($item['children']);
+                if ($item['children'] !== []) {
+                    $result[] = $item;
+                }
+                continue;
+            }
+            if (($item['url'] ?? '#') === '#') {
+                continue;
+            }
+            try {
+                $route = Route::getRoutes()->match(Request::create($item['url']));
+                if ($this->allows($route->getName(), $route->parameters())) {
+                    $result[] = $item;
+                }
+            } catch (NotFoundHttpException) {
+                continue;
+            }
+        }
+
+        return $result;
+    }
+}

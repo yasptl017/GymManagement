@@ -60,7 +60,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/gyms', [AdminGymController::class, 'index'])->name('gyms.index');
     });
 
-    Route::prefix('gym')->name('gym.')->middleware('role:gym_owner')->group(function () {
+    Route::prefix('gym')->name('gym.')->middleware('gym.access')->group(function () {
         Route::prefix('fitness-center')->name('fitness-center.')->group(function () {
             Route::resource('centers', FitnessCenterController::class)->except('destroy');
             Route::get('/settings/{page}', [FitnessCenterSettingController::class, 'edit'])->name('settings.edit');

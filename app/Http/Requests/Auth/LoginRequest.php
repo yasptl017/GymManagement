@@ -56,6 +56,12 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (Auth::user()->hasRole(\App\Enums\UserRole::Staff) && ! Auth::user()->staffProfile?->isActive()) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+            throw ValidationException::withMessages(['email' => 'This staff account is inactive. Contact your gym owner.']);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

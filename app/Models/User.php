@@ -78,6 +78,18 @@ class User extends Authenticatable
         return $this->hasOne(TrainerProfile::class);
     }
 
+    /** @return HasOne<StaffProfile, $this> */
+    public function staffProfile(): HasOne
+    {
+        return $this->hasOne(StaffProfile::class);
+    }
+
+    /** @return HasMany<StaffAttendance, $this> */
+    public function staffAttendances(): HasMany
+    {
+        return $this->hasMany(StaffAttendance::class)->latest('checked_in_at');
+    }
+
     /**
      * The trainer's check ins, newest first.
      *

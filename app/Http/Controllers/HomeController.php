@@ -22,6 +22,10 @@ class HomeController extends Controller
             return redirect()->route('gym.dashboard');
         }
 
+        if ($request->user()->hasRole(UserRole::Staff) && $request->user()->staffProfile?->isActive()) {
+            return redirect()->route('gym.dashboard');
+        }
+
         return view('home', ['user' => $request->user()]);
     }
 }

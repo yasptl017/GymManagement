@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
+            'gym.access' => \App\Http\Middleware\EnsureGymAccess::class,
             'role' => EnsureUserHasRole::class,
         ]);
 

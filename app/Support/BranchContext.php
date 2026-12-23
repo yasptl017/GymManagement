@@ -37,7 +37,9 @@ class BranchContext
      */
     public function gym(): ?Gym
     {
-        return $this->gym ??= $this->request->user()?->gym;
+        $user = $this->request->user();
+
+        return $this->gym ??= $user?->hasRole(UserRole::Staff) ? $user->employer : $user?->gym;
     }
 
     /**
@@ -76,7 +78,9 @@ class BranchContext
         }
 
         return $this->employees = collect([$this->request->user()])
-            ->merge($gym->staff()->whereDoesntHave('trainerProfile', fn ($query) => $query->deactivated())->orderBy('name')->get())
+            ->merge($gym->staff()->whereDoesntHave('trainerProfile', fn ($query) => $query->deactivated())
+                ->whereDoesntHave('staffProfile', fn ($query) => $query->whereNotNull('deactivated_at'))->orderBy('name')->get())
+            ->unique('id')
             ->values();
     }
 
