@@ -21,7 +21,7 @@
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="p-4">Feedback No.</th><th class="p-4">Customer Name</th><th class="p-4">Fitness Center</th><th class="p-4">Date & Time</th><th class="p-4">Customer Email</th><th class="p-4">Feedback</th></tr></thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse ($items as $item)
-                    <tr><td class="p-4">#{{ $item->id }}</td><td class="p-4 font-medium">{{ $item->customer_name }}</td><td class="p-4">{{ $item->branch->name }}</td><td class="p-4">{{ $item->submitted_at->format('d M Y H:i') }}</td><td class="p-4">{{ $item->customer_email ?? '?' }}</td><td class="max-w-md p-4 whitespace-pre-line">{{ $item->feedback }}</td></tr>
+                    <tr><td class="p-4">#{{ $item->id }}</td><td class="p-4 font-medium">{{ $item->customer_name }}</td><td class="p-4">{{ $item->branch->name }}</td><td class="p-4">{{ $item->submitted_at->format('d M Y H:i') }}</td><td class="p-4">{{ $item->customer_email ?? 'N.A.' }}</td><td class="max-w-md p-4 whitespace-pre-line">{{ $item->feedback }}</td></tr>
                 @empty
                     <tr><td colspan="6" class="p-10 text-center text-slate-500">No feedback found.</td></tr>
                 @endforelse

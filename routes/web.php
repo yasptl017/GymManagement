@@ -62,12 +62,14 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('gym')->name('gym.')->middleware('gym.access')->group(function () {
         Route::prefix('fitness-center')->name('fitness-center.')->group(function () {
+            Route::post('/centers/bulk', [FitnessCenterController::class, 'bulk'])->name('centers.bulk');
             Route::resource('centers', FitnessCenterController::class)->except('destroy');
             Route::get('/settings/{page}', [FitnessCenterSettingController::class, 'edit'])->name('settings.edit');
             Route::put('/settings/{page}', [FitnessCenterSettingController::class, 'update'])->name('settings.update');
             Route::post('/email/test', [FitnessCenterSettingController::class, 'testEmail'])->middleware('throttle:5,1')->name('email.test');
             Route::get('/announcements/{kind}', [CenterAnnouncementController::class, 'index'])->whereIn('kind', ['holidays', 'notices', 'rules'])->name('announcements.index');
             Route::post('/announcements/{kind}', [CenterAnnouncementController::class, 'store'])->whereIn('kind', ['holidays', 'notices', 'rules'])->name('announcements.store');
+            Route::post('/announcements/{kind}/bulk', [CenterAnnouncementController::class, 'bulk'])->whereIn('kind', ['holidays', 'notices', 'rules'])->name('announcements.bulk');
             Route::put('/announcements/{kind}/{announcement}', [CenterAnnouncementController::class, 'update'])->whereIn('kind', ['holidays', 'notices', 'rules'])->name('announcements.update');
             Route::delete('/announcements/{kind}/{announcement}', [CenterAnnouncementController::class, 'destroy'])->whereIn('kind', ['holidays', 'notices', 'rules'])->name('announcements.destroy');
             Route::resource('equipment', EquipmentController::class)->only(['index', 'store', 'update', 'destroy']);

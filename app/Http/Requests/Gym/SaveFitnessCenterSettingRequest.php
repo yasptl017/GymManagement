@@ -23,6 +23,7 @@ class SaveFitnessCenterSettingRequest extends FormRequest
                 'boolean' => ['sometimes', 'boolean'],
                 'number' => ['required', 'integer', 'min:'.$field['min'], 'max:'.$field['max']],
                 'select' => ['required', Rule::in(array_keys($field['options']))],
+                'multiselect' => ['nullable', 'array'],
                 'email' => ['nullable', 'email', 'max:255'],
                 'url' => ['nullable', 'url:http,https', 'max:1000'],
                 'date' => ['nullable', 'date_format:Y-m-d'],
@@ -30,6 +31,12 @@ class SaveFitnessCenterSettingRequest extends FormRequest
                 'password' => ['nullable', 'string', 'max:2000'],
                 default => ['nullable', 'string', 'max:255'],
             };
+            if ($field['type'] === 'multiselect') {
+                $rules[$name.'.*'] = ['string', 'distinct', Rule::in(array_keys($field['options']))];
+            }
+            if ($field['required'] ?? false) {
+                $rules[$name][0] = 'required';
+            }
         }
         if ($this->route('page') === 'dlt-otp-manager') {
             $rules['customer_app_hash'][] = 'size:11';
@@ -46,6 +53,9 @@ class SaveFitnessCenterSettingRequest extends FormRequest
         foreach (FitnessCenterOptions::fields($this->route('page')) as $name => $field) {
             if ($field['type'] === 'boolean') {
                 $values[$name] = $this->boolean($name);
+            }
+            if ($field['type'] === 'multiselect') {
+                $values[$name] = array_values($this->validated($name) ?? []);
             }
         }
 

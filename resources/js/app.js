@@ -638,3 +638,26 @@ document.addEventListener('input', (event) => {
     clearTimeout(lookupTimer);
     lookupTimer = setTimeout(() => loadLookup(event.target.closest('dialog')), 250);
 });
+
+// "Same as ..." checkboxes: data-copy-fields maps a target field name to a source element id,
+// data-copy-values maps a target field name to a fixed value. Ticking the box copies them once.
+document.addEventListener('change', (event) => {
+    const checkbox = event.target.closest('input[data-copy-fields], input[data-copy-values]');
+
+    if (!checkbox?.checked) {
+        return;
+    }
+
+    const setValue = (name, value) => {
+        const target = checkbox.form?.querySelector(`[name="${CSS.escape(name)}"]`);
+
+        if (target) {
+            target.value = value ?? '';
+        }
+    };
+
+    Object.entries(JSON.parse(checkbox.dataset.copyFields ?? '{}')).forEach(([name, sourceId]) => {
+        setValue(name, document.getElementById(sourceId)?.value);
+    });
+    Object.entries(JSON.parse(checkbox.dataset.copyValues ?? '{}')).forEach(([name, value]) => setValue(name, value));
+});

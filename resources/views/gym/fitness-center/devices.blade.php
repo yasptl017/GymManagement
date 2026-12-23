@@ -10,7 +10,7 @@
     <x-admin.branch-scope :branch="$selectedBranch" />
     <div class="flex flex-wrap gap-3">
         <a class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" href="{{ route('gym.fitness-center.settings.edit', 'extended-biometric-manager') }}">Extended Biometric Settings</a>
-        <a class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" href="{{ route('gym.fitness-center.settings.edit', 'biometric-manager') }}">Basic Biometric Settings</a>
+        <a class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" href="{{ route('gym.fitness-center.settings.edit', 'settings') }}#biometric">Basic Biometric Settings</a>
     </div>
     <form method="GET" class="flex flex-wrap items-end gap-3">
         <x-form.input name="search" label="Search Devices" :value="request('search')" placeholder="Name or serial number" />

@@ -17,6 +17,8 @@ use Symfony\Component\Mailer\Exception\TransportException;
 
 uses(RefreshDatabase::class);
 
+$generalSettings = ['freeze_max_days' => 30, 'membership_upgrade_days' => 60, 'checkin_search' => 'mobile', 'device_server' => 'epush', 'dashboard_design' => 'A'];
+
 test('remaining configuration sections persist values and unchecked switches', function (string $page, array $data, string $key, mixed $expected) {
     $this->actingAs($this->owner)->put(route('gym.fitness-center.settings.update', $page), ['branch_id' => $this->branch->id, ...$data])
         ->assertSessionHasNoErrors()->assertRedirect();
@@ -24,14 +26,16 @@ test('remaining configuration sections persist values and unchecked switches', f
     expect($record->settings[$page][$key])->toBe($expected);
     $this->get(route('gym.fitness-center.settings.edit', $page))->assertOk();
 })->with([
-    'general settings' => ['settings', ['freeze_max_days' => 30, 'membership_upgrade_days' => 60, 'checkin_search' => 'mobile', 'allow_workout_plan' => 1], 'allow_workout_plan', true],
-    'biometric settings' => ['biometric-manager', ['device_server' => 'etime', 'serial_number' => 'DEVICE-42'], 'serial_number', 'DEVICE-42'],
+    'general settings' => ['settings', [...$generalSettings, 'allow_workout_plan' => 1], 'allow_workout_plan', true],
+    'biometric settings' => ['settings', [...$generalSettings, 'device_server' => 'etime', 'serial_number' => 'DEVICE-42'], 'serial_number', 'DEVICE-42'],
+    'role and notification lists' => ['settings', [...$generalSettings, 'pt_cancel_roles' => ['owner', 'admin']], 'pt_cancel_roles', ['owner', 'admin']],
+    'unticked lists' => ['settings', $generalSettings, 'coach_notifications', []],
     'extended biometric settings' => ['extended-biometric-manager', ['attendance_mode' => 'direction', 'checkout_minutes' => 90, 'block_balance' => 1], 'block_balance', true],
-    'DLT settings' => ['dlt-otp-manager', ['operator' => 'airtel', 'otp_length' => 6, 'otp_expiry_minutes' => 10, 'customer_app_hash' => 'AbC123def45'], 'customer_app_hash', 'AbC123def45'],
+    'DLT settings' => ['dlt-otp-manager', ['operator' => 'airtel', 'sender_id' => 'GYMOTP', 'otp_message' => 'Your OTP is {otp}', 'otp_length' => 6, 'otp_expiry_minutes' => 10, 'customer_app_hash' => 'AbC123def45'], 'customer_app_hash', 'AbC123def45'],
 ]);
 
 test('DLT secrets are encrypted and omitted from rendered forms and validation sessions', function () {
-    $data = ['branch_id' => $this->branch->id, 'operator' => 'airtel', 'otp_length' => 6, 'otp_expiry_minutes' => 10, 'vendor_auth_api_key' => ' private-vendor-key '];
+    $data = ['branch_id' => $this->branch->id, 'operator' => 'airtel', 'sender_id' => 'GYMOTP', 'otp_message' => 'Your OTP is {otp}', 'otp_length' => 6, 'otp_expiry_minutes' => 10, 'vendor_auth_api_key' => ' private-vendor-key '];
     $this->actingAs($this->owner)->put(route('gym.fitness-center.settings.update', 'dlt-otp-manager'), $data)->assertSessionHasNoErrors();
     $record = FitnessCenterSetting::sole();
     expect($record->vendor_auth_api_key)->toBe(' private-vendor-key ');
@@ -46,21 +50,21 @@ test('clearing a saved switch does not affect another centers settings', functio
     FitnessCenterSetting::factory()->for($otherBranch)->create(['settings' => ['settings' => ['allow_workout_plan' => true]]]);
     FitnessCenterSetting::factory()->for($this->branch)->create(['settings' => ['settings' => ['allow_workout_plan' => true]]]);
     $this->actingAs($this->owner)->put(route('gym.fitness-center.settings.update', 'settings'), [
-        'branch_id' => $this->branch->id, 'freeze_max_days' => 0, 'membership_upgrade_days' => 0, 'checkin_search' => 'mobile',
+        'branch_id' => $this->branch->id, 'freeze_max_days' => 0, 'membership_upgrade_days' => 0, 'checkin_search' => 'mobile', 'device_server' => 'epush', 'dashboard_design' => 'A',
     ])->assertSessionHasNoErrors();
     expect(FitnessCenterSetting::where('branch_id', $this->branch->id)->sole()->settings['settings']['allow_workout_plan'])->toBeFalse();
     expect(FitnessCenterSetting::where('branch_id', $otherBranch->id)->sole()->settings['settings']['allow_workout_plan'])->toBeTrue();
 });
 
-test('end date only filters and warranty without a purchase date are supported', function () {
+test('end date only filters work and equipment needs a serial number and purchase date', function () {
     Equipment::factory()->for($this->branch)->create(['name' => 'Older Machine', 'purchased_on' => '2026-01-01']);
     Equipment::factory()->for($this->branch)->create(['name' => 'Newer Machine', 'purchased_on' => '2026-12-01']);
     $this->actingAs($this->owner)->get(route('gym.fitness-center.equipment.index', ['to' => '2026-02-01']))
         ->assertOk()->assertSee('Older Machine')->assertDontSee('Newer Machine');
     $this->post(route('gym.fitness-center.equipment.store'), [
         'branch_id' => $this->branch->id, 'name' => 'Unknown Purchase Date', 'status' => 'working', 'warranty_expires_on' => '2027-01-01',
-    ])->assertSessionHasNoErrors();
-    expect(Equipment::where('name', 'Unknown Purchase Date')->sole()->warranty_expires_on->toDateString())->toBe('2027-01-01');
+    ])->assertSessionHasErrors(['serial_number', 'purchased_on']);
+    expect(Equipment::where('name', 'Unknown Purchase Date')->exists())->toBeFalse();
     $this->get(route('gym.fitness-center.feedback.index', ['to' => '2026-02-01']))->assertOk();
 });
 
@@ -98,7 +102,6 @@ test('fitness center pages render and are linked in the sidebar', function (stri
     ['centers/create', 'Add Fitness Center'],
     ['settings/settings', 'Fitness Center Settings'],
     ['settings/invoice-settings', 'Fitness Center Invoice Settings'],
-    ['settings/biometric-manager', 'Fitness Center Biometric Manager'],
     ['settings/extended-biometric-manager', 'Extended Biometric Manager'],
     ['settings/dlt-otp-manager', 'Fitness Center DLT OTP Manager'],
     ['settings/email-manager', 'Fitness Center Email Manager'],
@@ -122,32 +125,101 @@ test('non owners cannot read or change fitness center records', function (UserRo
     $this->post(route('gym.fitness-center.feedback.store'), [])->assertForbidden();
 })->with([UserRole::Member, UserRole::Trainer, UserRole::Staff, UserRole::SuperAdmin]);
 
-test('owners can add and edit a center without changing its gym', function () {
-    $data = ['name' => 'East Studio', 'city' => 'Patan', 'is_active' => 1, 'services' => 'Yoga, Cardio', 'email' => 'east@example.test'];
-    $this->actingAs($this->owner)->post(route('gym.fitness-center.centers.store'), $data)
-        ->assertSessionHasNoErrors()->assertRedirect(route('gym.fitness-center.centers.index'));
+test('owners add a center from the basic information step and continue through the wizard', function () {
+    $basic = ['name' => 'East Studio', 'tagline' => 'Train smart', 'categories' => ['Yoga', 'Tabata'], 'facilities' => ['Locker', 'Wifi'],
+        'capacity' => 80, 'email' => 'east@example.test', 'phone' => '9876543210', 'action' => 'next'];
+    $response = $this->actingAs($this->owner)->post(route('gym.fitness-center.centers.store'), $basic)->assertSessionHasNoErrors();
     $center = $this->gym->branches()->where('name', 'East Studio')->sole();
-    expect($center->profile['services'])->toBe('Yoga, Cardio');
-    $this->get(route('gym.fitness-center.centers.show', $center))->assertOk()->assertSee('East Studio');
-    $this->get(route('gym.fitness-center.centers.edit', $center))->assertOk();
-    $otherGym = Gym::factory()->create();
-    $this->put(route('gym.fitness-center.centers.update', $center), [...$data, 'name' => 'East Fitness', 'gym_id' => $otherGym->id, 'is_active' => 0])
-        ->assertSessionHasNoErrors()->assertRedirect();
-    expect($center->fresh())->name->toBe('East Fitness')->gym_id->toBe($this->gym->id)->is_active->toBeFalse();
+    $response->assertRedirect(route('gym.fitness-center.centers.edit', ['center' => $center, 'step' => 2]));
+    expect($center)->phone->toBe('9876543210')->is_active->toBeTrue();
+    expect($center->profile)->categories->toBe(['Yoga', 'Tabata'])->capacity->toBe(80);
+
+    $this->put(route('gym.fitness-center.centers.update', $center), [
+        'step' => 2, 'action' => 'next', 'address_line1' => 'B-11, Sun Plaza', 'address_line2' => 'Ring Road', 'locality' => 'Tilak nagar',
+        'city' => 'Patan', 'state' => 'Gujarat', 'country' => 'India', 'pincode' => '384265',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('gym.fitness-center.centers.edit', ['center' => $center, 'step' => 3]));
+    expect($center->fresh())->city->toBe('Patan')->address->toBe('B-11, Sun Plaza, Ring Road, Tilak nagar');
+
+    $this->put(route('gym.fitness-center.centers.update', $center), [
+        'step' => 3, 'action' => 'save', 'working_days' => ['Tuesday', 'Monday'],
+        'sessions' => [1 => ['from' => '06:00', 'to' => '11:00', 'gender' => 'unisex'], 2 => ['from' => '17:00', 'to' => '22:00', 'gender' => 'women'], 3 => ['from' => '', 'to' => '']],
+    ])->assertSessionHasNoErrors()->assertRedirect(route('gym.fitness-center.centers.edit', ['center' => $center, 'step' => 3]));
+
+    $this->put(route('gym.fitness-center.centers.update', $center), [
+        'step' => 4, 'action' => 'next', 'company_name' => 'East Fitness LLP', 'billing_address_one' => 'B-11', 'billing_address_two' => 'Ring Road',
+        'billing_city' => 'Patan', 'billing_state' => 'Gujarat', 'billing_pincode' => '384265', 'billing_country' => 'India',
+        'gst_registered' => 0, 'gst_number' => 'IGNORED', 'owner_name' => 'Asha', 'owner_email' => 'asha@example.test',
+        'manager_name' => 'Ravi', 'support_email' => 'help@example.test', 'gym_id' => Gym::factory()->create()->id,
+    ])->assertSessionHasNoErrors()->assertRedirect(route('gym.fitness-center.centers.show', $center));
+
+    $profile = $center->fresh()->profile;
+    expect($profile)->working_days->toBe(['Monday', 'Tuesday'])->tagline->toBe('Train smart')->gst_number->toBeNull();
+    expect($profile['sessions'])->toBe([1 => ['from' => '06:00', 'to' => '11:00', 'gender' => 'unisex'], 2 => ['from' => '17:00', 'to' => '22:00', 'gender' => 'women']]);
+    expect($center->fresh()->gym_id)->toBe($this->gym->id);
+    $this->get(route('gym.fitness-center.centers.show', $center))->assertOk()
+        ->assertSee('East Studio')->assertSee('Train smart')->assertSee('Tabata')->assertSee('06:00 AM - 11:00 AM')->assertSee('Ravi');
+    $this->get(route('gym.fitness-center.centers.index'))->assertSee('Train smart')->assertSee('Yoga, Tabata');
+    foreach ([1, 2, 3, 4] as $step) {
+        $this->get(route('gym.fitness-center.centers.edit', ['center' => $center, 'step' => $step]))->assertOk();
+    }
 });
 
-test('center validation rejects missing required information', function () {
-    $this->actingAs($this->owner)->post(route('gym.fitness-center.centers.store'), [])
-        ->assertSessionHasErrors(['name', 'city', 'is_active']);
+test('each wizard step validates its required information', function (int $step, array $errors) {
+    $this->actingAs($this->owner)->put(route('gym.fitness-center.centers.update', $this->branch), ['step' => $step])
+        ->assertSessionHasErrors($errors);
+})->with([
+    'basic information' => [1, ['name', 'categories', 'facilities', 'capacity', 'email', 'phone']],
+    'address' => [2, ['address_line1', 'address_line2', 'locality', 'city', 'state', 'country', 'pincode']],
+    'timings' => [3, ['working_days', 'sessions.1.from', 'sessions.1.to', 'sessions.1.gender']],
+    'billing' => [4, ['company_name', 'billing_address_one', 'billing_city', 'gst_registered', 'owner_name', 'owner_email', 'support_email']],
+]);
+
+test('wizard rejects unknown categories, half filled sessions and a missing GST number', function () {
+    $this->actingAs($this->owner)->post(route('gym.fitness-center.centers.store'), ['categories' => ['Hacking'], 'facilities' => ['Moat']])
+        ->assertSessionHasErrors(['categories.0', 'facilities.0']);
+    $this->put(route('gym.fitness-center.centers.update', $this->branch), [
+        'step' => 3, 'working_days' => ['Funday'], 'sessions' => [1 => ['from' => '06:00', 'to' => '06:00', 'gender' => 'unisex'], 2 => ['from' => '17:00']],
+    ])->assertSessionHasErrors(['working_days.0', 'sessions.1.to', 'sessions.2.to']);
+    $this->put(route('gym.fitness-center.centers.update', $this->branch), ['step' => 4, 'gst_registered' => 1])->assertSessionHasErrors('gst_number');
     expect($this->gym->branches()->count())->toBe(1);
+});
+
+test('centers can be activated and deactivated in bulk only within the gym', function () {
+    $second = Branch::factory()->for($this->gym)->create();
+    $foreign = Branch::factory()->create();
+    $this->actingAs($this->owner)->post(route('gym.fitness-center.centers.bulk'), ['action' => 'deactivate', 'ids' => [$this->branch->id, $second->id]])
+        ->assertSessionHasNoErrors()->assertSessionHas('status', '2 fitness centers deactivated.');
+    expect($this->branch->fresh()->is_active)->toBeFalse();
+    $this->post(route('gym.fitness-center.centers.bulk'), ['action' => 'activate', 'ids' => [$foreign->id]])->assertSessionHasErrors('ids.0');
+    $this->post(route('gym.fitness-center.centers.bulk'), ['action' => 'activate', 'ids' => [$second->id]])->assertSessionHasNoErrors();
+    expect($second->fresh()->is_active)->toBeTrue();
 });
 
 test('another gym cannot read edit or update a center', function () {
     $other = Branch::factory()->create();
     $this->actingAs($this->owner)->get(route('gym.fitness-center.centers.show', $other))->assertNotFound();
     $this->get(route('gym.fitness-center.centers.edit', $other))->assertNotFound();
-    $this->put(route('gym.fitness-center.centers.update', $other), ['name' => 'Attack', 'city' => 'Patan', 'is_active' => 1])->assertNotFound();
+    $this->put(route('gym.fitness-center.centers.update', $other), ['step' => 1, 'name' => 'Attack'])->assertNotFound();
     $this->get(route('gym.fitness-center.centers.index'))->assertDontSee($other->name);
+});
+
+test('the biometric manager link opens the biometric section of the settings page', function () {
+    $this->actingAs($this->owner)->get(route('gym.fitness-center.settings.edit', ['page' => 'biometric-manager', 'branch_id' => $this->branch->id]))
+        ->assertRedirect(route('gym.fitness-center.settings.edit', ['page' => 'settings', 'branch_id' => $this->branch->id]).'#biometric');
+    $this->get(route('gym.fitness-center.settings.edit', 'settings'))->assertOk()->assertSee('id="biometric"', false)->assertSee('Dashboard Homepage Design');
+});
+
+test('settings reject unknown list options and save and close returns to the centers', function () {
+    $this->actingAs($this->owner)->put(route('gym.fitness-center.settings.update', 'settings'), [
+        'branch_id' => $this->branch->id, 'freeze_max_days' => 0, 'membership_upgrade_days' => 0, 'checkin_search' => 'mobile',
+        'device_server' => 'epush', 'dashboard_design' => 'Z', 'pt_cancel_roles' => ['superuser'],
+    ])->assertSessionHasErrors(['dashboard_design', 'pt_cancel_roles.0']);
+    $invoice = ['branch_id' => $this->branch->id, 'action' => 'close'];
+    foreach (['invoice', 'receipt'] as $prefix) {
+        $invoice += [$prefix.'_type' => 'automatic', $prefix.'_start' => 1, $prefix.'_width' => 5, $prefix.'_from' => '2026-04-01', $prefix.'_restart' => 'year'];
+    }
+    $this->put(route('gym.fitness-center.settings.update', 'invoice-settings'), $invoice)
+        ->assertSessionHasNoErrors()->assertRedirect(route('gym.fitness-center.centers.index'));
 });
 
 test('settings are saved per center and section and ignore unexpected input', function () {
@@ -192,7 +264,7 @@ test('invalid settings never flash credentials back into the session', function 
 test('invoice settings persist and display the formatted number preview', function () {
     $data = ['branch_id' => $this->branch->id];
     foreach (['invoice', 'receipt'] as $prefix) {
-        $data += [$prefix.'_type' => 'automatic', $prefix.'_start' => 12, $prefix.'_width' => 5, $prefix.'_zero' => 1,
+        $data += [$prefix.'_type' => 'automatic', $prefix.'_start' => 12, $prefix.'_width' => 5, $prefix.'_zero' => 1, $prefix.'_from' => '2026-04-01',
             $prefix.'_restart' => 'year', $prefix.'_prefix' => strtoupper($prefix).'/', $prefix.'_suffix' => '/26'];
     }
     $this->actingAs($this->owner)->put(route('gym.fitness-center.settings.update', 'invoice-settings'), $data)->assertSessionHasNoErrors();
@@ -216,6 +288,20 @@ test('notices rules and holidays can be saved edited deactivated and deleted', f
     $this->delete(route('gym.fitness-center.announcements.destroy', ['kind' => $kind, 'announcement' => $item]))->assertRedirect();
     $this->assertModelMissing($item);
 })->with(['holidays', 'notices', 'rules']);
+
+test('announcements can be deleted activated and deactivated in bulk within their kind and gym', function () {
+    $notice = CenterAnnouncement::factory()->for($this->branch)->create(['kind' => 'notices', 'is_active' => true]);
+    $rule = CenterAnnouncement::factory()->for($this->branch)->create(['kind' => 'rules', 'is_active' => true]);
+    $foreign = CenterAnnouncement::factory()->create(['kind' => 'notices', 'is_active' => true]);
+    $this->actingAs($this->owner)->post(route('gym.fitness-center.announcements.bulk', 'notices'), ['action' => 'deactivate', 'ids' => [$notice->id, $rule->id, $foreign->id]])
+        ->assertRedirect(route('gym.fitness-center.announcements.index', 'notices'))->assertSessionHas('status', '1 item deactivated.');
+    expect($notice->fresh()->is_active)->toBeFalse();
+    expect($rule->fresh()->is_active)->toBeTrue();
+    expect($foreign->fresh()->is_active)->toBeTrue();
+    $this->post(route('gym.fitness-center.announcements.bulk', 'notices'), ['action' => 'delete', 'ids' => [$notice->id, $foreign->id]]);
+    $this->assertModelMissing($notice);
+    $this->assertModelExists($foreign);
+});
 
 test('announcement types and ownership cannot be bypassed', function () {
     $item = CenterAnnouncement::factory()->for($this->branch)->create(['kind' => 'rules']);
@@ -267,7 +353,7 @@ test('equipment is isolated by gym and selected branch', function () {
     $this->actingAs($this->owner)->withSession([BranchContext::SESSION_KEY => $this->branch->id])
         ->get(route('gym.fitness-center.equipment.index'))->assertSee('Visible Equipment')->assertDontSee('Other Branch Equipment')->assertDontSee('Foreign Equipment');
     $this->delete(route('gym.fitness-center.equipment.destroy', $foreign))->assertNotFound();
-    $this->put(route('gym.fitness-center.equipment.update', $foreign), ['branch_id' => $this->branch->id, 'name' => 'Attack', 'status' => 'working'])->assertNotFound();
+    $this->put(route('gym.fitness-center.equipment.update', $foreign), ['branch_id' => $this->branch->id, 'name' => 'Attack', 'serial_number' => 'ATK-1', 'purchased_on' => '2026-12-01', 'status' => 'working'])->assertNotFound();
     $this->post(route('gym.fitness-center.equipment.store'), ['branch_id' => $foreign->branch_id, 'name' => 'Attack', 'status' => 'working'])->assertSessionHasErrors('branch_id');
     expect($visible->fresh())->not->toBeNull();
 });

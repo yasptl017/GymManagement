@@ -64,6 +64,25 @@ class CenterAnnouncementController extends Controller
         return redirect()->route('gym.fitness-center.announcements.index', $kind)->with('status', 'Deleted successfully.');
     }
 
+    /**
+     * Delete, activate or deactivate the selected announcements of one kind.
+     */
+    public function bulk(Request $request, string $kind, BranchContext $context): RedirectResponse
+    {
+        abort_unless(isset(FitnessCenterOptions::ANNOUNCEMENTS[$kind]), 404);
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['delete', 'activate', 'deactivate'])],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+        $query = CenterAnnouncement::query()->where('kind', $kind)
+            ->whereIn('branch_id', $context->branches()->pluck('id'))->whereKey($data['ids']);
+        $count = $data['action'] === 'delete' ? $query->delete() : $query->update(['is_active' => $data['action'] === 'activate']);
+        $verb = ['delete' => 'deleted', 'activate' => 'activated', 'deactivate' => 'deactivated'][$data['action']];
+
+        return redirect()->route('gym.fitness-center.announcements.index', $kind)->with('status', $count.' '.($count === 1 ? 'item' : 'items').' '.$verb.'.');
+    }
+
     private function authorizeItem(CenterAnnouncement $announcement, string $kind, BranchContext $context): void
     {
         abort_unless($announcement->kind === $kind && $context->branches()->contains('id', $announcement->branch_id), 404);

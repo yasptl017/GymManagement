@@ -19,8 +19,12 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class FitnessCenterSettingController extends Controller
 {
-    public function edit(Request $request, string $page, BranchContext $context): View
+    public function edit(Request $request, string $page, BranchContext $context): View|RedirectResponse
     {
+        if ($page === 'biometric-manager') {
+            return redirect()->to(route('gym.fitness-center.settings.edit', ['page' => 'settings', ...$request->only('branch_id')]).'#biometric');
+        }
+
         $fields = FitnessCenterOptions::fields($page);
         $branch = FitnessCenterOptions::branch($request, $context);
         $record = $branch ? FitnessCenterSetting::query()->where('branch_id', $branch->id)->first() : null;
@@ -52,8 +56,12 @@ class FitnessCenterSettingController extends Controller
             $record->save();
         });
 
-        return redirect()->route('gym.fitness-center.settings.edit', ['page' => $page, 'branch_id' => $branch->id])
-            ->with('status', FitnessCenterOptions::PAGES[$page]['title'].' saved.');
+        $status = FitnessCenterOptions::PAGES[$page]['title'].' saved.';
+        if ($request->input('action') === 'close') {
+            return redirect()->route('gym.fitness-center.centers.index')->with('status', $status);
+        }
+
+        return redirect()->route('gym.fitness-center.settings.edit', ['page' => $page, 'branch_id' => $branch->id])->with('status', $status);
     }
 
     public function testEmail(Request $request, BranchContext $context): RedirectResponse

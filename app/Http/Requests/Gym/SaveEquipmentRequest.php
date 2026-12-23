@@ -19,8 +19,8 @@ class SaveEquipmentRequest extends FormRequest
         return [
             'branch_id' => ['required', 'integer', Rule::in(app(BranchContext::class)->branches()->pluck('id')->all())],
             'name' => ['required', 'string', 'max:200'],
-            'serial_number' => ['nullable', 'string', 'max:100', Rule::unique('equipment')->where('branch_id', $this->integer('branch_id'))->ignore($this->route('equipment'))],
-            'purchased_on' => ['nullable', 'date_format:Y-m-d'],
+            'serial_number' => ['required', 'string', 'max:100', Rule::unique('equipment')->where('branch_id', $this->integer('branch_id'))->ignore($this->route('equipment'))],
+            'purchased_on' => ['required', 'date_format:Y-m-d'],
             'purchase_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'warranty_expires_on' => ['nullable', 'date_format:Y-m-d', Rule::when($this->filled('purchased_on'), 'after_or_equal:purchased_on')],
             'next_service_on' => ['nullable', 'date_format:Y-m-d'],
