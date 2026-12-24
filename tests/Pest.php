@@ -1,5 +1,10 @@
 <?php
 
+use App\Enums\UserRole;
+use App\Models\Branch;
+use App\Models\Gym;
+use App\Models\StaffProfile;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +49,18 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * A staff account of the gym, assigned to the given branches.
+ *
+ * @param  list<Branch>  $branches
+ * @param  array<string, mixed>  $profile
+ */
+function gymStaff(Gym $gym, array $branches, array $profile = []): User
 {
-    // ..
+    $user = User::factory()->role(UserRole::Staff)->create(['gym_id' => $gym->id]);
+    $staffProfile = StaffProfile::factory()->for($user)->create($profile);
+    $staffProfile->branches()->sync(array_map(fn (Branch $branch): int => $branch->id, $branches));
+    $user->update(['name' => $staffProfile->first_name.' '.$staffProfile->last_name]);
+
+    return $user;
 }

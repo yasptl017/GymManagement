@@ -84,7 +84,11 @@ class StaffAccess
             if (str_contains($name, '.targets.')) {
                 return $this->has('targets.'.($action === 'bulk' ? 'delete' : $verb));
             }
-            return $this->has('staff.'.($action === 'bulk' || str_contains($name, '.attendance.') ? 'view' : $verb));
+            if ($action === 'bulk') {
+                return $this->has('staff.'.(in_array($bulkAction, ['activate', 'deactivate'], true) ? 'edit' : 'view'));
+            }
+
+            return $this->has('staff.'.(str_contains($name, '.attendance.') ? 'view' : $verb));
         }
         if ($module === 'fitness-center') {
             if (str_contains($name, '.announcements.')) {
@@ -96,6 +100,7 @@ class StaffAccess
             if (str_contains($name, '.devices.')) {
                 return $this->has('biometric.enabled');
             }
+
             return $this->has('fitness_center.'.$verb);
         }
         if (in_array($module, ['enquiries', 'follow-ups', 'members', 'lookups'], true)) {
@@ -105,8 +110,10 @@ class StaffAccess
             }
             if ($action === 'export') {
                 $csv = $module === 'follow-ups' ? 'follow_up_page' : ($module === 'members' ? 'members_birthday_page' : 'enquiry_list_page');
+
                 return $this->has($group.'.view') && $this->has('csv.'.$csv);
             }
+
             return $this->has($group.'.'.$verb);
         }
 
@@ -132,7 +139,7 @@ class StaffAccess
     }
 
     /** @param list<array<string, mixed>> $items
-     *  @return list<array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
     public function navigation(array $items): array
     {
@@ -143,6 +150,7 @@ class StaffAccess
                 if ($item['children'] !== []) {
                     $result[] = $item;
                 }
+
                 continue;
             }
             if (($item['url'] ?? '#') === '#') {

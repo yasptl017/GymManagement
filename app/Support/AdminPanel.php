@@ -78,7 +78,7 @@ class AdminPanel
                 ['title' => 'New member', 'body' => 'joined through the front desk.', 'time' => '2 hours ago'],
             ],
             'notifications_link' => ['label' => 'View expiring memberships', 'url' => route('gym.members.index', ['status' => 'expiring'])],
-            'navigation' => [
+            'navigation' => self::visibleTo([
                 ['label' => 'Dashboard', 'icon' => 'home', 'url' => route('gym.dashboard'), 'active' => request()->routeIs('gym.dashboard')],
                 ['label' => 'Enquiry', 'icon' => 'chat', 'children' => [
                     ['label' => 'Add Enquiry', 'url' => route('gym.enquiries.create'), 'active' => request()->routeIs('gym.enquiries.create')],
@@ -121,6 +121,12 @@ class AdminPanel
                     ['label' => 'My Trainers', 'url' => route('gym.trainers.index'), 'active' => request()->routeIs('gym.trainers.index', 'gym.trainers.show', 'gym.trainers.edit')],
                     ['label' => 'Client Transformations', 'url' => route('gym.transformations.index'), 'active' => request()->routeIs('gym.transformations.*')],
                     ['label' => 'Leave Requests', 'url' => route('gym.leave-requests.index'), 'active' => request()->routeIs('gym.leave-requests.*')],
+                ]],
+                ['label' => 'Staff', 'icon' => 'user', 'children' => [
+                    ['label' => 'Add Staff Account', 'url' => route('gym.staff.create'), 'active' => request()->routeIs('gym.staff.create')],
+                    ['label' => 'Staff List', 'url' => route('gym.staff.index'), 'active' => request()->routeIs('gym.staff.index', 'gym.staff.show', 'gym.staff.edit')],
+                    ['label' => 'Staff Access Control', 'url' => route('gym.staff.access.edit'), 'active' => request()->routeIs('gym.staff.access.*')],
+                    ['label' => 'Staff/Trainer Target', 'url' => route('gym.staff.targets.index'), 'active' => request()->routeIs('gym.staff.targets.*')],
                 ]],
                 ['label' => 'Classes', 'icon' => 'clock', 'children' => self::placeholders(['Timetable', 'Bookings'])],
                 ['label' => 'Payments', 'icon' => 'document', 'children' => self::placeholders(['Invoices', 'Payments', 'Expenses'])],
@@ -176,8 +182,21 @@ class AdminPanel
                 ['label' => 'Branches', 'icon' => 'building', 'url' => route('gym.branches.index'), 'active' => request()->routeIs('gym.branches.*')],
                 ['label' => 'Reports', 'icon' => 'chart', 'url' => '#', 'active' => false],
                 ['label' => 'Settings', 'icon' => 'settings', 'url' => '#', 'active' => false],
-            ],
+            ]),
         ];
+    }
+
+    /**
+     * Staff accounts only see the menu entries their role may open; the owner sees everything.
+     *
+     * @param  list<array<string, mixed>>  $navigation
+     * @return list<array<string, mixed>>
+     */
+    private static function visibleTo(array $navigation): array
+    {
+        $access = app(StaffAccess::class);
+
+        return $access->isStaff() ? $access->navigation($navigation) : $navigation;
     }
 
     /**

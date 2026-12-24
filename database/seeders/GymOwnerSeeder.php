@@ -48,7 +48,7 @@ class GymOwnerSeeder extends Seeder
         $team = [
             ['name' => 'Shubh Raval', 'email' => 'shubh.trainer@example.com', 'role' => UserRole::Trainer, 'mobile' => '9328529238', 'employee_type' => 'general_trainer'],
             ['name' => 'Prince Yogi', 'email' => 'prince.trainer@example.com', 'role' => UserRole::Trainer, 'mobile' => '8401307762', 'employee_type' => 'head_trainer'],
-            ['name' => 'Yogesh Zala', 'email' => 'yogesh.staff@example.com', 'role' => UserRole::Staff],
+            ['name' => 'Yogesh Zala', 'email' => 'yogesh.staff@example.com', 'role' => UserRole::Staff, 'mobile' => '9824012345', 'employee_type' => 'receptionist'],
         ];
 
         foreach ($team as $member) {
@@ -83,6 +83,23 @@ class GymOwnerSeeder extends Seeder
                 ]);
                 $profile->branch_id = $gym->branches()->orderBy('id')->value('id');
                 $profile->save();
+            }
+
+            if ($member['role'] === UserRole::Staff && ! $user->staffProfile()->exists()) {
+                [$firstName, $lastName] = explode(' ', $member['name'], 2);
+
+                $user->staffProfile()->create([
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'mobile' => $member['mobile'],
+                    'date_of_birth' => '1997-01-15',
+                    'gender' => 'male',
+                    'employee_type' => $member['employee_type'],
+                    'allow_discounting' => true,
+                    'working_hours' => ['monday' => [['from' => '09:00', 'to' => '18:00']]],
+                    'city' => 'Ahmedabad',
+                    'country' => 'India',
+                ])->branches()->sync($gym->branches()->pluck('id'));
             }
         }
     }

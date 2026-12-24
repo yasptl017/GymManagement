@@ -51,13 +51,24 @@ class BranchContext
     }
 
     /**
-     * All branches of the signed-in user's gym, ordered by name.
+     * The branches of the signed-in user's gym they may work in, ordered by name: all of them for the owner,
+     * only the assigned ones for a staff account.
      *
      * @return Collection<int, Branch>
      */
     public function branches(): Collection
     {
-        return $this->branches ??= $this->gym()?->branches()->orderBy('name')->get() ?? collect();
+        if ($this->branches !== null) {
+            return $this->branches;
+        }
+
+        $query = $this->gym()?->branches()->orderBy('name');
+
+        if ($query !== null && $this->request->user()?->hasRole(UserRole::Staff)) {
+            $query->whereKey(app(StaffAccess::class)->branchIds());
+        }
+
+        return $this->branches = $query?->get() ?? collect();
     }
 
     /**

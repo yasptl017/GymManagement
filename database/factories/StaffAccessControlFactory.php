@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Gym;
 use App\Models\StaffAccessControl;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -11,14 +12,16 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class StaffAccessControlFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define the model's default state: no permissions for any role.
      *
      * @return array<string, mixed>
      */
     public function definition(): array
     {
         return [
-            //
+            'gym_id' => Gym::factory(),
+            'permissions' => [],
+            'menu_access' => [],
         ];
     }
 }

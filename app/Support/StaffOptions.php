@@ -14,13 +14,16 @@ class StaffOptions
         'floor_manager' => 'Floor Manager/Fitness Manager',
         'receptionist' => 'Front Desk Executive',
         'gym_sales' => 'Sales',
-        'helper' => 'Helper',
+        'helper' => 'Support Staff/Helper',
         'sales_manager' => 'Sales Manager',
         'admin' => 'Admin',
         'hr' => 'HR',
     ];
+
     public const array EMPLOYEE_TYPES = ['gym_owner' => 'Owner', ...self::ROLES];
-    public const array DESIGNATIONS = ['sales_manager' => 'Sales Manager', 'sales_executive' => 'Sales Executive', 'housekeeping' => 'Housekeeping', 'security' => 'Security', 'valet' => 'Valet', 'teamowner' => 'Team Owner', 'scorekeeper' => 'Scorekeeper'];
+
+    public const array DESIGNATIONS = ['sales_manager' => 'Sales Head', 'sales_executive' => 'Sales Executive', 'housekeeping' => 'Housekeeping', 'security' => 'Security', 'valet' => 'Valet', 'teamowner' => 'Team Owner', 'scorekeeper' => 'Score Keeper'];
+
     public const array PERMISSIONS = [
         'enquiries' => [
             'label' => 'Enquiry & Follow Ups',
@@ -334,9 +337,13 @@ class StaffOptions
             ],
         ],
     ];
+
     public const array MENUS = ['Traffic Analysis', 'Members Analysis', 'Enquiry FollowUp Stage Analysis', 'Collection Analysis', 'Subscriptions Analysis', 'Renewal Analysis', 'Follow up Analysis', 'Conversion Analysis', 'Enquiry Analysis', 'Enquiry Conversion Report', 'Expense Analysis', 'Profit & Loss Analysis', 'Billing Analysis', 'Sales Leaderboard', 'Daily Collection Analysis', 'PT Analysis', 'Leaderboard', 'Revenue Forecast', 'Weight Loss Analysis', 'Lead Source Analysis', 'Collection Report', 'Receipt Register', 'Subscriptions Register', 'Cash Register', 'Session Register', 'Recorded Session Register', 'Deleted Session Register', 'Coupon Code Register', 'Expired Membership Register', 'Expired Session Register', 'Balance Due Register', 'TAX Register', 'Write Off Register', 'Deleted Subscription Register', 'Trial Register', 'Cancel Subscription Register', 'Transfer Register', 'Freeze Register', 'Upgrade Register', 'Extension Register', 'Downgrade Register', 'Course Orders', 'Receipt Register Log', 'Recurring Payments Register', 'Classes Point deduction on Booking'];
+
     public const array TARGET_TYPES = ['PT' => 'Personal Training', 'GT' => 'General Training', 'BT' => 'Both', 'NEWPT' => 'New Personal Training', 'NEWGT' => 'New General Training', 'RENPT' => 'Renew Personal Training', 'RENGT' => 'Renew General Training'];
+
     public const array COMMISSION_TYPES = ['FV' => 'Flat Value', 'PC' => 'Percentage'];
+
     public const array MONTHS = [1 => 'January', 2 => 'February', 3 => 'March', 4 => 'April', 5 => 'May', 6 => 'June', 7 => 'July', 8 => 'August', 9 => 'September', 10 => 'October', 11 => 'November', 12 => 'December'];
 
     /** @return list<string> */
