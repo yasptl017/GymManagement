@@ -1,5 +1,6 @@
 import './transformations';
 import './fitness-center';
+import './accounts';
 import './app-settings';
 
 document.addEventListener('change', (event) => {

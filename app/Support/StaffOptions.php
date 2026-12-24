@@ -89,6 +89,8 @@ class StaffOptions
                 'delete' => 'Delete',
             ],
         ],
+        'accounts_vendors' => ['label' => 'Accounts Vendors', 'actions' => ['view' => 'View', 'add' => 'Add', 'edit' => 'Edit / Activate', 'delete' => 'Delete']],
+        'accounts_expenses' => ['label' => 'Accounts Expenses', 'actions' => ['view' => 'View / Export', 'add' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete']],
         'payroll' => [
             'label' => 'Payroll Section',
             'actions' => [

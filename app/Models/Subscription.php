@@ -9,12 +9,19 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A membership plan sold to a member: what was sold, for which dates, and what has been paid.
  */
 class Subscription extends Model
 {
+    /** @return HasMany<AccountSession, $this> */
+    public function accountSessions(): HasMany
+    {
+        return $this->hasMany(AccountSession::class);
+    }
+
     /** @use HasFactory<SubscriptionFactory> */
     use HasFactory;
 
@@ -58,6 +65,10 @@ class Subscription extends Model
     protected function casts(): array
     {
         return [
+            'account_data' => 'array',
+            'cancelled_at' => 'datetime',
+            'archived_at' => 'datetime',
+            'written_off' => 'decimal:2',
             'invoice_date' => 'date',
             'start_date' => 'date',
             'end_date' => 'date',
@@ -86,7 +97,7 @@ class Subscription extends Model
      */
     protected function balance(): Attribute
     {
-        return Attribute::get(fn (): string => number_format(max(0, (float) $this->total_price - (float) $this->paid_amount), 2, '.', ''));
+        return Attribute::get(fn (): string => number_format(max(0, (float) $this->total_price - (float) $this->paid_amount - (float) $this->written_off), 2, '.', ''));
     }
 
     /**

@@ -3,10 +3,14 @@
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\GymController as AdminGymController;
 use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Gym\AppointmentController;
-use App\Http\Controllers\Gym\AttendanceReportController;
-use App\Http\Controllers\Gym\AppSettingController;
+use App\Http\Controllers\Gym\AccountExpenseController;
+use App\Http\Controllers\Gym\AccountPayrollController;
+use App\Http\Controllers\Gym\AccountRegisterController;
+use App\Http\Controllers\Gym\AccountVendorController;
 use App\Http\Controllers\Gym\AppContentController;
+use App\Http\Controllers\Gym\AppointmentController;
+use App\Http\Controllers\Gym\AppSettingController;
+use App\Http\Controllers\Gym\AttendanceReportController;
 use App\Http\Controllers\Gym\BiometricDeviceController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\CenterAnnouncementController;
@@ -69,6 +73,31 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('gym')->name('gym.')->middleware('gym.access')->group(function () {
+        Route::prefix('accounts')->name('accounts.')->group(function () {
+            Route::get('/vendors', [AccountVendorController::class, 'index'])->name('vendors.index');
+            Route::post('/vendors', [AccountVendorController::class, 'store'])->name('vendors.store');
+            Route::put('/vendors/{vendor}', [AccountVendorController::class, 'update'])->name('vendors.update');
+            Route::post('/vendors/bulk', [AccountVendorController::class, 'bulk'])->name('vendors.bulk');
+            Route::get('/expenses', [AccountExpenseController::class, 'index'])->name('expenses.index');
+            Route::post('/expenses', [AccountExpenseController::class, 'store'])->name('expenses.store');
+            Route::put('/expenses/{expense}', [AccountExpenseController::class, 'update'])->name('expenses.update');
+            Route::get('/expenses/{expense}/voucher', [AccountExpenseController::class, 'show'])->name('expenses.show');
+            Route::post('/expenses/bulk', [AccountExpenseController::class, 'bulk'])->name('expenses.bulk');
+            Route::get('/payroll/calculator', [AccountPayrollController::class, 'calculator'])->name('payroll.calculator');
+            Route::post('/payroll/calculator', [AccountPayrollController::class, 'calculator'])->name('payroll.calculate');
+            Route::get('/payroll', [AccountPayrollController::class, 'index'])->name('payroll.index');
+            Route::put('/payroll/settings', [AccountPayrollController::class, 'settings'])->name('payroll.settings');
+            Route::post('/payroll/{payroll}/paid', [AccountPayrollController::class, 'paid'])->name('payroll.paid');
+            Route::delete('/payroll/{payroll}', [AccountPayrollController::class, 'destroy'])->name('payroll.destroy');
+            Route::get('/registers/{register}', [AccountRegisterController::class, 'index'])->name('registers.index');
+            Route::get('/subscriptions/{subscription}', [AccountRegisterController::class, 'show'])->name('subscriptions.show');
+            Route::put('/subscriptions/{subscription}/details', [AccountRegisterController::class, 'details'])->name('subscriptions.details');
+            Route::delete('/sessions/{session}', [AccountRegisterController::class, 'deleteSession'])->name('sessions.destroy');
+            Route::post('/subscriptions/{subscription}', [AccountRegisterController::class, 'transaction'])->name('subscriptions.transaction');
+            Route::put('/receipts/{receipt}', [AccountRegisterController::class, 'editReceipt'])->name('receipts.update');
+            Route::get('/receipts/{receipt}/print', [AccountRegisterController::class, 'receipt'])->name('receipts.print');
+            Route::get('/subscriptions/{subscription}/invoice', [AccountRegisterController::class, 'invoice'])->name('subscriptions.invoice');
+        });
         Route::prefix('app-settings')->name('app-settings.')->group(function () {
             Route::get('/settings/{page}', [AppSettingController::class, 'edit'])->name('settings.edit');
             Route::put('/settings/{page}', [AppSettingController::class, 'update'])->name('settings.update');

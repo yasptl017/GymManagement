@@ -73,6 +73,38 @@ class StaffAccess
         $parts = explode('.', $name);
         $module = $parts[1] ?? '';
         $action = end($parts);
+        if ($module === 'accounts') {
+            $area = $parts[2] ?? '';
+            if ($area === 'registers') {
+                $register = $parameters['register'] ?? '';
+                $title = AccountOptions::REGISTERS[$register]['title'] ?? '';
+                $export = $this->request->query('export');
+
+                return $this->menuAllowed($title) && (! $export || $this->has('csv.'.str_replace('-', '_', $register)));
+            }
+            if ($area === 'payroll') {
+                return $this->has('payroll.'.match ($action) {
+                    'index' => 'register', 'calculate' => 'recalculate', 'paid' => 'add',
+                    'settings' => 'edit_settings', 'destroy' => 'delete', default => 'calculator',
+                });
+            }
+            if (in_array($area, ['vendors', 'expenses'], true)) {
+                return $this->has('accounts_'.$area.'.'.match ($action) {
+                    'store' => 'add', 'update' => 'edit', 'bulk' => $bulkAction && $bulkAction !== 'delete' ? 'edit' : 'delete', default => 'view',
+                });
+            }
+            if ($area === 'receipts') {
+                return $this->has($action === 'print' ? 'subscriptions.billing' : 'subscriptions.payments');
+            }
+            if ($area === 'sessions') {
+                return $this->has('edit_session.enabled');
+            }
+            if ($action === 'details') {
+                return $this->has('subscriptions.edit_amount');
+            }
+
+            return $action === 'transaction' ? $this->has(AccountOptions::operationPermission((string) $this->request->input('operation'))) : $this->has('subscriptions.billing');
+        }
         if ($module === 'app-settings') {
             return $this->has('app_settings.enabled');
         }
