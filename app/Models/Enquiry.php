@@ -100,7 +100,34 @@ class Enquiry extends Model
      */
     protected function code(): Attribute
     {
-        return Attribute::get(fn (): string => 'ENQ-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT));
+        return Attribute::get(fn (): string => self::codeFor($this->id));
+    }
+
+    /**
+     * The enquiry id in a client code such as "ENQ-000042", "enq-42" or "42".
+     */
+    public static function idFromCode(string $code): ?int
+    {
+        return preg_match('/^(?:ENQ-?)?0*(\d{1,18})$/i', trim($code), $matches) === 1 ? (int) $matches[1] : null;
+    }
+
+    /**
+     * The client code for an enquiry id, e.g. ENQ-000042.
+     */
+    public static function codeFor(int $id): string
+    {
+        return 'ENQ-'.str_pad((string) $id, 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Whether the client is a member: their enquiry was closed or they bought a subscription.
+     *
+     * @return Attribute<bool, never>
+     */
+    protected function isMember(): Attribute
+    {
+        return Attribute::get(fn (): bool => $this->status === 'converted'
+            || (bool) ($this->subscriptions_exists ?? $this->subscriptions()->exists()));
     }
 
     /**
@@ -149,6 +176,28 @@ class Enquiry extends Model
     protected function deactivated(Builder $query): void
     {
         $query->whereNotNull('deactivated_at');
+    }
+
+    /**
+     * Members: clients whose enquiry was closed or who bought a subscription.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function members(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query->where('status', 'converted')->orWhereHas('subscriptions'));
+    }
+
+    /**
+     * Clients who are still enquiries: not closed and without a subscription.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function prospects(Builder $query): void
+    {
+        $query->where('status', '!=', 'converted')->whereDoesntHave('subscriptions');
     }
 
     /**
@@ -249,6 +298,16 @@ class Enquiry extends Model
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * The subscription that ends last.
+     *
+     * @return HasOne<Subscription, $this>
+     */
+    public function latestSubscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class)->ofMany(['end_date' => 'max', 'id' => 'max']);
     }
 
     /** @return HasMany<MemberAttendance, $this> */

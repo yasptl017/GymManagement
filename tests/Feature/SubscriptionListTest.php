@@ -114,12 +114,12 @@ test('subscriptions can be filtered', function (array $query, string $expected) 
 
 test('subscriptions can be searched by invoice number', function () {
     $subscription = subscription(['customer_first_name' => 'Findme']);
-    subscription(['customer_first_name' => 'Other']);
+    subscription(['customer_first_name' => 'Unmatched']);
 
     $this->actingAs($this->owner)
         ->get(route('gym.subscriptions.index', ['search' => $subscription->invoice_number]))
         ->assertSee('Findme')
-        ->assertDontSee('Other');
+        ->assertDontSee('Unmatched');
 });
 
 test('only the selected branch is listed', function () {

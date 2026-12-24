@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Gym;
 use App\Http\Controllers\Controller;
 use App\Models\Enquiry;
 use App\Support\BranchContext;
-use App\Support\DemoBranchData;
 use App\Support\EnquiryFilter;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -40,21 +39,18 @@ class LookupController extends Controller
     }
 
     /**
-     * Members matching a name or member code.
+     * Members matching a name, mobile number, email or member code.
      */
     public function members(Request $request, BranchContext $branchContext): View
     {
         $branchContext->gymOrFail();
 
         $search = $this->search($request);
-        $members = DemoBranchData::membersFor($branchContext->inScope())
-            ->when($search !== '', fn ($members) => $members->filter(
-                fn (array $member): bool => str_contains(strtolower($member['name'].' '.$member['code']), strtolower($search))
-            ))
-            ->values();
+        $members = (new EnquiryFilter(['search' => $search]))
+            ->apply(Enquiry::query()->whereIn('branch_id', $branchContext->inScope()->pluck('id'))->members());
 
         return view('gym.lookups.members', [
-            'members' => $members->take(self::LIMIT),
+            'members' => (clone $members)->with(['branch', 'latestSubscription'])->orderBy('customer_first_name')->orderBy('id')->limit(self::LIMIT)->get(),
             'total' => $members->count(),
             'search' => $search,
             'limit' => self::LIMIT,

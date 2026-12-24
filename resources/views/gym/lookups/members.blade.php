@@ -6,10 +6,10 @@
         @foreach ($members as $member)
             <li class="flex items-center justify-between gap-3 px-5 py-3">
                 <div class="min-w-0">
-                    <p class="truncate text-sm font-medium text-slate-900">{{ $member['name'] }}</p>
-                    <p class="truncate text-xs text-slate-500">{{ $member['branch'] }} · {{ $member['plan'] }}</p>
+                    <p class="truncate text-sm font-medium text-slate-900">{{ $member->customer_name }}</p>
+                    <p class="truncate text-xs text-slate-500">{{ $member->contact_number ?? 'Number not shared' }} · {{ $member->branch->name }}@if ($member->latestSubscription) · {{ $member->latestSubscription->plan_name }}@endif</p>
                 </div>
-                <x-admin.copy-code :code="$member['code']" class="shrink-0" />
+                <x-admin.copy-code :code="$member->code" class="shrink-0" />
             </li>
         @endforeach
     </ul>

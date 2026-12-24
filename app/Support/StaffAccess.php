@@ -152,7 +152,13 @@ class StaffAccess
                 return $this->menuAllowed('Enquiry Analysis');
             }
             if ($action === 'export') {
-                $csv = $module === 'follow-ups' ? 'follow_up_page' : ($module === 'members' ? 'members_birthday_page' : 'enquiry_list_page');
+                $csv = match (true) {
+                    $module === 'follow-ups' => 'follow_up_page',
+                    $module !== 'members' => 'enquiry_list_page',
+                    str_contains($name, '.birthdays.') => 'members_birthday_page',
+                    str_contains($name, '.clients.') => 'client_database_page',
+                    default => 'my_members_page',
+                };
 
                 return $this->has($group.'.view') && $this->has('csv.'.$csv);
             }

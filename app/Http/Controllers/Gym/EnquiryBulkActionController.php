@@ -21,11 +21,11 @@ class EnquiryBulkActionController extends Controller
 
         $validated = $request->validate([
             'action' => ['required', Rule::in(['mark_tapped', 'deactivate', 'reactivate', 'delete'])],
-            'subject' => ['nullable', Rule::in(['enquiry', 'member'])],
+            'subject' => ['nullable', Rule::in(['enquiry', 'member', 'client'])],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
         ], [
-            'ids.required' => 'Select at least one '.($request->input('subject') === 'member' ? 'member' : 'enquiry').' first.',
+            'ids.required' => 'Select at least one '.(in_array($request->input('subject'), ['member', 'client'], true) ? $request->input('subject') : 'enquiry').' first.',
         ]);
 
         // Only ever touch enquiries from the owner's own branches.

@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Gym;
 
 use App\Http\Requests\Gym\Concerns\ValidatesFollowUp;
+use App\Models\Enquiry;
 use App\Support\BranchContext;
 use App\Support\EnquiryOptions;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,6 +41,7 @@ class StoreEnquiryRequest extends FormRequest
             'gst_number' => $this->upperOrNull('gst_number'),
             'pan_number' => $this->upperOrNull('pan_number'),
             'aadhaar_number' => $this->filled('aadhaar_number') ? preg_replace('/\D+/', '', $this->string('aadhaar_number')) : null,
+            'referred_member_code' => $this->normaliseClientCode($this->input('referred_member_code')),
         ]);
     }
 
@@ -101,7 +104,7 @@ class StoreEnquiryRequest extends FormRequest
             // Remarks & referral
             'remarks' => ['nullable', 'string', 'max:2000'],
             'referred_by_user_id' => ['nullable', 'integer', Rule::in($employeeIds)],
-            'referred_member_code' => ['nullable', 'string', 'max:32'],
+            'referred_member_code' => ['nullable', 'string', 'max:32', $this->existingClientCode()],
             'third_party_referral_name' => ['nullable', 'string', 'max:200'],
 
             // Optional: interests & employment
@@ -184,6 +187,41 @@ class StoreEnquiryRequest extends FormRequest
         }
 
         return $attributes;
+    }
+
+    /**
+     * Member Id must be the code of another client of this gym, as the member and enquiry lookups show it.
+     */
+    private function existingClientCode(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $id = is_string($value) ? Enquiry::idFromCode($value) : null;
+            $self = $this->route('enquiry');
+
+            $exists = $id !== null
+                && $id !== ($self instanceof Enquiry ? $self->id : null)
+                && Enquiry::query()->whereKey($id)->whereIn('branch_id', $this->branchContext()->branches()->pluck('id'))->exists();
+
+            if (! $exists) {
+                $fail('No other member or enquiry has this code. Use "Lookup member code" to find it.');
+            }
+        };
+    }
+
+    /**
+     * "enq-42" or "42" becomes "ENQ-000042"; anything else is kept as typed so validation can reject it.
+     */
+    private function normaliseClientCode(mixed $code): ?string
+    {
+        $code = trim((string) $code);
+
+        if ($code === '') {
+            return null;
+        }
+
+        $id = Enquiry::idFromCode($code);
+
+        return $id === null ? $code : Enquiry::codeFor($id);
     }
 
     protected function branchContext(): BranchContext

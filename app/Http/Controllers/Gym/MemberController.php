@@ -3,41 +3,101 @@
 namespace App\Http\Controllers\Gym;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Gym\ListClientsRequest;
 use App\Http\Requests\Gym\StoreMemberRequest;
 use App\Http\Requests\Gym\StoreQuickMemberRequest;
 use App\Models\Enquiry;
 use App\Support\BranchContext;
-use App\Support\DemoBranchData;
+use App\Support\ClientFilter;
+use App\Support\Csv;
+use App\Support\EnquiryOptions;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MemberController extends Controller
 {
     /**
-     * List members of the selected branch, or of all branches.
+     * The My Members list: members of the selected branch, or of all branches.
      */
-    public function index(Request $request, BranchContext $branchContext): View
+    public function index(ListClientsRequest $request, BranchContext $branchContext): View
     {
-        $branchContext->gymOrFail();
+        $filter = $request->filter();
 
-        $search = trim($request->string('search')->toString());
-        $status = $request->string('status')->toString();
-
-        $members = DemoBranchData::membersFor($branchContext->inScope())
-            ->when($search !== '', fn ($members) => $members->filter(
-                fn (array $member): bool => str_contains(strtolower($member['name'].' '.$member['code']), strtolower($search))
-            ))
-            ->when($status !== '', fn ($members) => $members->where('status', $status))
-            ->values();
+        $members = $this->members($filter, $branchContext)
+            ->with(['creator', 'latestSubscription'])
+            ->withExists('subscriptions')
+            ->withExists(['attendances as is_training' => fn (Builder $query) => $query
+                ->whereDate('checked_in_at', today())
+                ->whereNull('checked_out_at')])
+            ->latest('enquiry_date')
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
 
         return view('gym.members.index', [
             'members' => $members,
-            'search' => $search,
-            'status' => $status,
+            'filter' => $filter,
+            'totalMembers' => Enquiry::query()->whereIn('branch_id', $branchContext->inScope()->pluck('id'))->active()->members()->count(),
+            'employees' => $branchContext->employees(),
+            'trainers' => $branchContext->trainers(),
             'selectedBranch' => $branchContext->selected(),
         ]);
+    }
+
+    /**
+     * Download the filtered My Members list as a CSV file.
+     */
+    public function export(ListClientsRequest $request, BranchContext $branchContext): StreamedResponse
+    {
+        $members = $this->members($request->filter(), $branchContext)
+            ->with(['branch', 'creator', 'clientRep', 'assignedTrainer', 'latestSubscription'])
+            ->latest('enquiry_date')
+            ->latest('id');
+
+        return response()->streamDownload(function () use ($members): void {
+            $output = fopen('php://output', 'w');
+
+            fputcsv($output, [
+                'Member Code', 'Member Name', 'Mobile', 'Email', 'Gender', 'Branch', 'Added By', 'Client Rep',
+                'Assigned Trainer', 'Source of Promotion', 'Subscription', 'Subscription Ends', 'Members Status',
+            ]);
+
+            foreach ($members->lazy(200) as $member) {
+                fputcsv($output, array_map(Csv::safeCell(...), [
+                    $member->code,
+                    $member->customer_name,
+                    $member->contact_number,
+                    $member->customer_email,
+                    EnquiryOptions::label('gender', $member->gender),
+                    $member->branch->name,
+                    $member->creator?->name,
+                    $member->clientRep?->name,
+                    $member->assignedTrainer?->name,
+                    EnquiryOptions::label('source_promotion', $member->source_promotion),
+                    $member->latestSubscription?->plan_name,
+                    $member->latestSubscription?->end_date->toDateString(),
+                    ClientFilter::subscriptionStatusLabel($member->latestSubscription),
+                ]));
+            }
+
+            fclose($output);
+        }, 'members-'.now()->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Members in scope, filtered.
+     *
+     * @return Builder<Enquiry>
+     */
+    private function members(ClientFilter $filter, BranchContext $branchContext): Builder
+    {
+        $branchContext->gymOrFail();
+
+        return $filter->apply(Enquiry::query()->whereIn('branch_id', $branchContext->inScope()->pluck('id'))->members());
     }
 
     /**

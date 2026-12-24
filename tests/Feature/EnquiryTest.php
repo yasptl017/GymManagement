@@ -51,13 +51,14 @@ function validEnquiry(array $overrides = []): array
     ];
 }
 
-test('the sidebar shows the enquiry dropdown with add and list links', function () {
+test('the sidebar shows the enquiry dropdown with add, list and follow up links', function () {
     $this->actingAs($this->owner)
         ->get(route('gym.dashboard'))
         ->assertOk()
-        ->assertSeeInOrder(['Enquiry', 'Add Enquiry', 'List Enquiries'])
+        ->assertSeeInOrder(['Enquiry', 'Add Enquiry', 'Enquiry List', 'Follow Ups'])
         ->assertSee(route('gym.enquiries.create'))
-        ->assertSee(route('gym.enquiries.index'));
+        ->assertSee(route('gym.enquiries.index'))
+        ->assertSee(route('gym.follow-ups.index'));
 });
 
 test('the add enquiry form offers the gym team and every option list', function () {
@@ -225,6 +226,27 @@ test('people and branches must belong to the owner\'s gym', function () {
         ->assertSessionHasErrors(['branch_id', 'client_rep_id', 'followup_assigned_to_id', 'assigned_trainer_id', 'referred_by_user_id']);
 
     expect(Enquiry::count())->toBe(0);
+});
+
+test('member id must be the code of another client of this gym and is stored in full', function () {
+    $referrer = Enquiry::factory()->for($this->otherBranch)->create(['status' => 'converted']);
+    $outsider = Enquiry::factory()->for(Branch::factory())->create(['status' => 'converted']);
+
+    $this->actingAs($this->owner);
+
+    $this->post(route('gym.enquiries.store'), validEnquiry(['referred_member_code' => 'ENQ-'.$outsider->id]))
+        ->assertSessionHasErrors('referred_member_code');
+    $this->post(route('gym.enquiries.store'), validEnquiry(['referred_member_code' => 'M-01101']))
+        ->assertSessionHasErrors('referred_member_code');
+
+    $this->post(route('gym.enquiries.store'), validEnquiry(['referred_member_code' => 'enq-'.$referrer->id]))
+        ->assertSessionHasNoErrors();
+
+    $enquiry = Enquiry::query()->latest('id')->first();
+    expect($enquiry->referred_member_code)->toBe($referrer->code);
+
+    $this->put(route('gym.enquiries.update', $enquiry), validEnquiry(['referred_member_code' => $enquiry->code]))
+        ->assertSessionHasErrors('referred_member_code');
 });
 
 test('only trainers can be assigned as the trainer', function () {

@@ -104,14 +104,14 @@ test('a staff account cannot be given another gyms fitness center or overlapping
 
 test('the list shows active or inactive staff of the selected branch and searches by email', function () {
     $front = gymStaff($this->gym, [$this->branch], ['first_name' => 'Priya', 'last_name' => 'Shah']);
-    gymStaff($this->gym, [$this->otherBranch], ['first_name' => 'Other', 'last_name' => 'Branch']);
+    gymStaff($this->gym, [$this->otherBranch], ['first_name' => 'Elsewhere', 'last_name' => 'Worker']);
     gymStaff($this->gym, [$this->branch], ['first_name' => 'Gone', 'last_name' => 'Away', 'deactivated_at' => now()]);
     gymStaff(Gym::factory()->create(), [Branch::factory()->create()], ['first_name' => 'Foreign', 'last_name' => 'Staff']);
 
     $this->actingAs($this->owner)->withSession([BranchContext::SESSION_KEY => $this->branch->id])
         ->get(route('gym.staff.index'))->assertOk()
         ->assertSee('Priya Shah')->assertSee('ST-'.$front->id)->assertSee('Not present at the moment')
-        ->assertDontSee('Other Branch')->assertDontSee('Gone Away')->assertDontSee('Foreign Staff');
+        ->assertDontSee('Elsewhere Worker')->assertDontSee('Gone Away')->assertDontSee('Foreign Staff');
 
     $this->get(route('gym.staff.index', ['status' => 'inactive']))->assertSee('Gone Away')->assertDontSee('Priya Shah');
     $this->get(route('gym.staff.index', ['search' => $front->email]))->assertSee('Priya Shah');

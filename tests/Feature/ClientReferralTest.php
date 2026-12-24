@@ -93,3 +93,27 @@ test('members cannot open client referrals', function () {
         ->get(route('gym.members.referrals'))
         ->assertForbidden();
 });
+
+test('a member id referral shows who that client is', function () {
+    $referrer = Enquiry::factory()->for($this->branch)->create(['customer_first_name' => 'Hetal', 'customer_last_name' => 'Desai', 'status' => 'converted']);
+    $lead = Enquiry::factory()->for($this->branch)->create(['customer_first_name' => 'Mitesh', 'customer_last_name' => 'Patel']);
+    referral(['customer_first_name' => 'Brought', 'customer_last_name' => 'ByMember', 'referred_member_code' => $referrer->code]);
+    referral(['customer_first_name' => 'Brought', 'customer_last_name' => 'ByLead', 'referred_member_code' => $lead->code]);
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.members.referrals'))
+        ->assertOk()
+        ->assertSeeInOrder(['Hetal Desai', $referrer->code, 'Member', 'Brought ByMember'])
+        ->assertSeeInOrder(['Mitesh Patel', $lead->code, 'Enquiry', 'Brought ByLead']);
+});
+
+test('referrals can be searched by mobile number or email', function () {
+    referral(['customer_first_name' => 'Found', 'mobile' => '9876544444', 'third_party_referral_name' => 'Clinic']);
+    referral(['customer_first_name' => 'Hidden', 'mobile' => '9876555555', 'third_party_referral_name' => 'Clinic']);
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.members.referrals', ['search' => '9876544444']))
+        ->assertOk()
+        ->assertSee('Found')
+        ->assertDontSee('Hidden');
+});

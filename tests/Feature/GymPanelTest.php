@@ -2,7 +2,9 @@
 
 use App\Enums\UserRole;
 use App\Models\Branch;
+use App\Models\Enquiry;
 use App\Models\Gym;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Support\BranchContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,6 +38,9 @@ test('the gym dashboard shows the gym, the branch switcher and every branch by d
 });
 
 test('a gym owner can switch to one of their branches', function () {
+    $vesuMember = Enquiry::factory()->for($this->vesu)->create(['status' => 'converted']);
+    Enquiry::factory()->for($this->satellite)->create(['status' => 'converted']);
+
     $this->actingAs($this->owner)
         ->from(route('gym.dashboard'))
         ->put(route('gym.current-branch.update'), ['branch_id' => $this->vesu->id])
@@ -45,8 +50,7 @@ test('a gym owner can switch to one of their branches', function () {
     $this->get(route('gym.members.index'))
         ->assertOk()
         ->assertViewHas('selectedBranch', fn (?Branch $branch): bool => $branch?->is($this->vesu) ?? false)
-        ->assertViewHas('members', fn ($members): bool => $members->isNotEmpty()
-            && $members->pluck('branch')->unique()->all() === ['Vesu Branch']);
+        ->assertViewHas('members', fn ($members): bool => $members->pluck('id')->all() === [$vesuMember->id]);
 });
 
 test('a gym owner can switch back to all branches', function () {
@@ -77,12 +81,15 @@ test('the branches page lists the owner\'s branches only', function () {
 });
 
 test('members can be filtered by status', function () {
+    $live = Enquiry::factory()->for($this->vesu)->create();
+    Subscription::factory()->for($this->vesu)->for($live, 'member')->create(['start_date' => today()->subDay(), 'end_date' => today()->addMonth()]);
+    $expired = Enquiry::factory()->for($this->vesu)->create();
+    Subscription::factory()->for($this->vesu)->for($expired, 'member')->create(['start_date' => today()->subMonths(2), 'end_date' => today()->subMonth()]);
+
     $this->actingAs($this->owner)
-        ->get(route('gym.members.index', ['status' => 'expiring']))
+        ->get(route('gym.members.index', ['member_status' => 'live']))
         ->assertOk()
-        ->assertViewHas('members', fn ($members): bool => $members->every(
-            fn (array $member): bool => $member['status'] === 'expiring'
-        ));
+        ->assertViewHas('members', fn ($members): bool => $members->pluck('id')->all() === [$live->id]);
 });
 
 test('only gym owners can open the gym panel', function (UserRole $role) {

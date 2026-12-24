@@ -66,7 +66,6 @@ class AdminPanel
      */
     private static function gym(): array
     {
-        $onMembers = request()->routeIs('gym.members.index');
 
         return [
             'subtitle' => 'Gym Admin',
@@ -77,23 +76,23 @@ class AdminPanel
                 ['title' => 'Memberships expiring', 'body' => 'this week need renewal reminders.', 'time' => 'Today'],
                 ['title' => 'New member', 'body' => 'joined through the front desk.', 'time' => '2 hours ago'],
             ],
-            'notifications_link' => ['label' => 'View expiring memberships', 'url' => route('gym.members.index', ['status' => 'expiring'])],
+            'notifications_link' => ['label' => 'View expiring memberships', 'url' => route('gym.accounts.registers.index', ['register' => 'expired-membership-register'])],
             'navigation' => self::visibleTo([
                 ['label' => 'Dashboard', 'icon' => 'home', 'url' => route('gym.dashboard'), 'active' => request()->routeIs('gym.dashboard')],
                 ['label' => 'Enquiry', 'icon' => 'chat', 'children' => [
                     ['label' => 'Add Enquiry', 'url' => route('gym.enquiries.create'), 'active' => request()->routeIs('gym.enquiries.create')],
-                    ['label' => 'List Enquiries', 'url' => route('gym.enquiries.index'), 'active' => request()->routeIs('gym.enquiries.index')],
+                    ['label' => 'Enquiry List', 'url' => route('gym.enquiries.index'), 'active' => request()->routeIs('gym.enquiries.index')],
+                    ['label' => 'Follow Ups', 'url' => route('gym.follow-ups.index'), 'active' => request()->routeIs('gym.follow-ups.*')],
                     ['label' => 'Enquiry Analysis', 'url' => route('gym.enquiries.analysis'), 'active' => request()->routeIs('gym.enquiries.analysis')],
                 ]],
-                ['label' => 'Follow Ups', 'icon' => 'phone', 'url' => route('gym.follow-ups.index'), 'active' => request()->routeIs('gym.follow-ups.*')],
                 ['label' => 'Members', 'icon' => 'users', 'children' => [
-                    ['label' => 'All Members', 'url' => route('gym.members.index'), 'active' => $onMembers && ! request()->filled('status')],
-                    ['label' => 'Expiring Soon', 'url' => route('gym.members.index', ['status' => 'expiring']), 'active' => $onMembers && request('status') === 'expiring'],
-                    ['label' => 'Expired', 'url' => route('gym.members.index', ['status' => 'expired']), 'active' => $onMembers && request('status') === 'expired'],
                     ['label' => 'Add Member', 'url' => route('gym.members.create'), 'active' => request()->routeIs('gym.members.create')],
-                    ['label' => 'Quick Member', 'url' => route('gym.members.quick-create'), 'active' => request()->routeIs('gym.members.quick-create')],
+                    ['label' => 'Add Quick Member', 'url' => route('gym.members.quick-create'), 'active' => request()->routeIs('gym.members.quick-create')],
+                    ['label' => 'My Members', 'url' => route('gym.members.index'), 'active' => request()->routeIs('gym.members.index')],
+                    ['label' => 'Client DataBase', 'url' => route('gym.members.clients'), 'active' => request()->routeIs('gym.members.clients')],
                     ['label' => 'Client Referrals', 'url' => route('gym.members.referrals'), 'active' => request()->routeIs('gym.members.referrals')],
-                    ['label' => 'Member Birthday', 'url' => route('gym.members.birthdays'), 'active' => request()->routeIs('gym.members.birthdays')],
+                    ['label' => 'Members Birthday Listing', 'url' => route('gym.members.birthdays'), 'active' => request()->routeIs('gym.members.birthdays')],
+                    ['label' => 'Other Branch Members', 'url' => route('gym.members.other-branch'), 'active' => request()->routeIs('gym.members.other-branch')],
                 ]],
                 ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => [
                     ['label' => 'Membership', 'children' => [

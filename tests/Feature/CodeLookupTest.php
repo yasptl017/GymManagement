@@ -61,7 +61,9 @@ test('the enquiry lookup only shows the gym\'s own enquiries', function () {
 });
 
 test('the member lookup lists and searches member codes with a copy button', function () {
-    $code = sprintf('M-%02d101', $this->branch->id);
+    $member = Enquiry::factory()->for($this->branch)->create(['status' => 'converted']);
+    Enquiry::factory()->for($this->branch)->create(['status' => 'converted']);
+    $code = $member->code;
 
     $this->actingAs($this->owner)
         ->get(route('gym.lookups.members'))
@@ -74,13 +76,14 @@ test('the member lookup lists and searches member codes with a copy button', fun
 
 test('the enquiry and member list pages show a copy button beside each code', function () {
     $enquiry = Enquiry::factory()->for($this->branch)->create();
+    $member = Enquiry::factory()->for($this->branch)->create(['status' => 'converted']);
 
     $this->actingAs($this->owner)
         ->get(route('gym.enquiries.index'))
         ->assertSee('data-copy="'.$enquiry->code.'"', false);
 
     $this->get(route('gym.members.index'))
-        ->assertSee('data-copy="'.sprintf('M-%02d101', $this->branch->id).'"', false);
+        ->assertSee('data-copy="'.$member->code.'"', false);
 });
 
 test('members cannot use the lookups', function () {
