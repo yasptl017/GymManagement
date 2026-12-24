@@ -166,11 +166,30 @@ class StaffAccess
             return $this->has($group.'.'.$verb);
         }
 
+        if ($module === 'classes') {
+            $area = $parts[2] ?? '';
+
+            return match (true) {
+                $area === 'batches' => $this->has('classes.'.match ($action) {
+                    'bulk' => $bulkAction === 'delete' ? 'delete' : 'activate',
+                    default => $verb,
+                }),
+                $area === 'programs' && str_contains($name, '.attendance.') => $this->has('program_attendance.view'),
+                $area === 'programs' => $this->has('programs.'.($action === 'bulk' ? 'edit' : $verb)),
+                $area === 'batch-attendance' => $this->has('batch_attendance.view')
+                    && (! $this->request->boolean('export') || $this->has('csv.batch_wise_attendance_listing_page')),
+                $area === 'capacity' => $this->has('class_capacity.view'),
+                $area === 'calendar' => $this->has('class_calendar.view'),
+                default => $this->has('class_attendance.view'),
+            };
+        }
+
         return match ($module) {
             'trainers' => $this->has('trainers.'.($action === 'bulk' || str_contains($name, '.attendances.') ? 'view' : $verb)),
             'leave-requests' => $this->has('trainers.leave'),
             'transformations' => $this->has('transformations.enabled'),
-            'membership-plans', 'combo-offers' => $verb === 'view' ? $this->has('membership_plans.add') || $this->has('membership_plans.edit') : $this->has('membership_plans.'.$verb),
+            'membership-plans' => $action === 'export' ? $this->has('csv.membership_list_page') : ($verb === 'view' ? $this->has('membership_plans.add') || $this->has('membership_plans.edit') : $this->has('membership_plans.'.$verb)),
+            'combo-offers' => $verb === 'view' ? $this->has('membership_plans.add') || $this->has('membership_plans.edit') : $this->has('membership_plans.'.$verb),
             'subscriptions' => $this->has('subscriptions.billing'),
             'coupons' => $this->has('coupons.enabled'),
             'notifications' => $this->has('broadcast.enabled'),

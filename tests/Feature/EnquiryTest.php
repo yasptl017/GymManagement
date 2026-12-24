@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Batch;
 use App\Models\Branch;
 use App\Models\Enquiry;
 use App\Models\EnquiryFollowUp;
@@ -300,4 +301,25 @@ test('the enquiry list can be searched by full name and filtered by convertibili
     $this->get(route('gym.enquiries.index', ['search' => 'Ronak Joshi']))
         ->assertSee('Ronak Joshi')
         ->assertDontSee('Kavya Mehta');
+});
+
+test('editing a client gives them a fixed batch of their own branch only', function () {
+    $enquiry = Enquiry::factory()->for($this->branch)->create();
+    $batch = Batch::factory()->for($this->branch)->create(['name' => 'Early Birds']);
+    $otherBranchBatch = Batch::factory()->for(Branch::factory()->for($this->gym))->create();
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.enquiries.edit', $enquiry))
+        ->assertOk()
+        ->assertSeeInOrder(['Fixed Batch', 'Early Birds']);
+
+    $this->actingAs($this->owner)
+        ->put(route('gym.enquiries.update', $enquiry), validEnquiry(['batch_id' => $otherBranchBatch->id]))
+        ->assertSessionHasErrors('batch_id');
+
+    $this->actingAs($this->owner)
+        ->put(route('gym.enquiries.update', $enquiry), validEnquiry(['batch_id' => $batch->id]))
+        ->assertSessionHasNoErrors();
+
+    expect($enquiry->refresh()->batch_id)->toBe($batch->id);
 });

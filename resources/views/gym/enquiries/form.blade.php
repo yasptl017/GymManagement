@@ -122,6 +122,9 @@
             <x-form.select name="primary_tag" :value="$values['primary_tag'] ?? null" label="Primary Tag" :options="EnquiryOptions::for('tag')" placeholder="Select Primary Tag" />
             <x-form.select name="secondary_tag" :value="$values['secondary_tag'] ?? null" label="Secondary Tag" :options="EnquiryOptions::for('tag')" placeholder="Select Secondary Tag" />
             <x-form.select name="assigned_trainer_id" :value="$values['assigned_trainer_id'] ?? null" label="Assign Trainer" :options="$trainerOptions" placeholder="Assign Trainer" />
+            @if ($enquiry)
+                <x-form.select name="batch_id" :value="$values['batch_id'] ?? null" label="Fixed Batch" :options="$batches->mapWithKeys(fn ($batch) => [$batch->id => $batch->name.' ('.$batch->time_label.') · '.$batch->branch->name])->all()" placeholder="Not Assigned" hint="The batch this member attends regularly." />
+            @endif
         </x-form.section>
 
         @unless ($enquiry)

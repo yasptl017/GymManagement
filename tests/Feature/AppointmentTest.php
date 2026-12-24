@@ -48,10 +48,10 @@ function appointmentOn(string $date, array $attributes = []): Appointment
     return Appointment::factory()->for(test()->branch)->create(['appointment_date' => $date, ...$attributes]);
 }
 
-test('the sidebar links to appointments', function () {
+test('the batches and classes menu links to appointments as Daily Booking Appointment', function () {
     $this->actingAs($this->owner)
         ->get(route('gym.dashboard'))
-        ->assertSee('Appointments')
+        ->assertSeeInOrder(['Batches &amp; Classes', 'Other Options', 'Daily Booking Appointment'], false)
         ->assertSee(route('gym.appointments.index'));
 });
 

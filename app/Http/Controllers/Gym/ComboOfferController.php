@@ -6,25 +6,33 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\StoreComboOfferRequest;
 use App\Models\ComboOffer;
 use App\Support\BranchContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ComboOfferController extends Controller
 {
     /**
-     * List the gym's combo offers, newest first.
+     * Combo Offer List: the gym's combo offers, newest first, searchable by name.
      */
-    public function index(BranchContext $branchContext): View
+    public function index(Request $request, BranchContext $branchContext): View
     {
+        $search = trim($request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? '');
+
         $comboOffers = $branchContext->gymOrFail()
             ->comboOffers()
+            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
             ->with(['membershipPlans', 'creator:id,name'])
             ->latest()
             ->latest('id')
-            ->paginate(25);
+            ->paginate(25)
+            ->withQueryString();
 
-        return view('gym.combo-offers.index', ['comboOffers' => $comboOffers]);
+        return view('gym.combo-offers.index', ['comboOffers' => $comboOffers, 'search' => $search]);
     }
 
     /**
@@ -36,7 +44,7 @@ class ComboOfferController extends Controller
 
         return view('gym.combo-offers.create', [
             'gym' => $gym,
-            'plans' => $gym->membershipPlans()->with('creator:id,name')->orderBy('app_sequence')->orderBy('name')->get(),
+            'plans' => $gym->membershipPlans()->active()->with('creator:id,name')->orderBy('app_sequence')->orderBy('name')->get(),
         ]);
     }
 
@@ -56,5 +64,29 @@ class ComboOfferController extends Controller
         });
 
         return redirect()->route('gym.combo-offers.index')->with('status', "{$comboOffer->name} combo offer saved.");
+    }
+
+    /**
+     * Activate, deactivate or delete the ticked combo offers.
+     */
+    public function bulk(Request $request, BranchContext $branchContext): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(['activate', 'deactivate', 'delete'])],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ], ['ids.required' => 'Select at least one combo offer first.']);
+
+        $comboOffers = $branchContext->gymOrFail()->comboOffers()->whereKey($validated['ids']);
+
+        $count = match ($validated['action']) {
+            'activate' => $comboOffers->whereNotNull('deactivated_at')->update(['deactivated_at' => null]),
+            'deactivate' => $comboOffers->whereNull('deactivated_at')->update(['deactivated_at' => now()]),
+            'delete' => $comboOffers->get()->each->delete()->count(),
+        };
+
+        $verb = ['activate' => 'activated', 'deactivate' => 'deactivated', 'delete' => 'deleted'][$validated['action']];
+
+        return back()->with('status', $count.' '.Str::plural('combo offer', $count).' '.$verb.'.');
     }
 }

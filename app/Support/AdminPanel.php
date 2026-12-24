@@ -95,21 +95,42 @@ class AdminPanel
                     ['label' => 'Other Branch Members', 'url' => route('gym.members.other-branch'), 'active' => request()->routeIs('gym.members.other-branch')],
                 ]],
                 ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => [
-                    ['label' => 'Membership', 'children' => [
-                        ['label' => 'My Membership Plans', 'url' => route('gym.membership-plans.index'), 'active' => request()->routeIs('gym.membership-plans.index')],
-                        ['label' => 'Add Membership Plan', 'url' => route('gym.membership-plans.create'), 'active' => request()->routeIs('gym.membership-plans.create')],
+                    ['label' => 'Membership Plans', 'children' => [
+                        ['label' => 'Create Membership Plan', 'url' => route('gym.membership-plans.create'), 'active' => request()->routeIs('gym.membership-plans.create')],
+                        ['label' => 'My Membership Plans', 'url' => route('gym.membership-plans.index'), 'active' => request()->routeIs('gym.membership-plans.index', 'gym.membership-plans.edit')],
                     ]],
                     ['label' => 'Subscriptions', 'url' => route('gym.subscriptions.index'), 'active' => request()->routeIs('gym.subscriptions.*')],
-                    ['label' => 'Coupons', 'children' => [
-                        ['label' => 'Add Coupon', 'url' => route('gym.coupons.create'), 'active' => request()->routeIs('gym.coupons.create')],
-                        ['label' => 'My Coupons', 'url' => route('gym.coupons.index'), 'active' => request()->routeIs('gym.coupons.index')],
+                    ['label' => 'Coupon', 'children' => [
+                        ['label' => 'Create Coupon', 'url' => route('gym.coupons.create'), 'active' => request()->routeIs('gym.coupons.create')],
+                        ['label' => 'My Coupons', 'url' => route('gym.coupons.index'), 'active' => request()->routeIs('gym.coupons.index', 'gym.coupons.edit')],
                     ]],
-                    ['label' => 'Combos', 'children' => [
+                    ['label' => 'Combo Offer', 'children' => [
                         ['label' => 'Add Combo Offer', 'url' => route('gym.combo-offers.create'), 'active' => request()->routeIs('gym.combo-offers.create')],
-                        ['label' => 'My Combo Offers', 'url' => route('gym.combo-offers.index'), 'active' => request()->routeIs('gym.combo-offers.index')],
+                        ['label' => 'Combo Offer List', 'url' => route('gym.combo-offers.index'), 'active' => request()->routeIs('gym.combo-offers.index')],
                     ]],
                 ]],
-                ['label' => 'Appointments', 'icon' => 'calendar', 'url' => route('gym.appointments.index'), 'active' => request()->routeIs('gym.appointments.*')],
+                ['label' => 'Batches & Classes', 'icon' => 'calendar', 'children' => [
+                    ['label' => 'Add Batch', 'url' => route('gym.classes.batches.create'), 'active' => request()->routeIs('gym.classes.batches.create')],
+                    ['label' => 'Batch List', 'url' => route('gym.classes.batches.index'), 'active' => request()->routeIs('gym.classes.batches.index', 'gym.classes.batches.edit')],
+                    ['label' => 'Class Bookings', 'url' => route('gym.classes.bookings.index'), 'active' => request()->routeIs('gym.classes.bookings.*')],
+                    ['label' => 'Classes Calender', 'url' => route('gym.classes.calendar'), 'active' => request()->routeIs('gym.classes.calendar')],
+                    ['label' => 'Program', 'children' => [
+                        ['label' => 'Add Program', 'url' => route('gym.classes.programs.create'), 'active' => request()->routeIs('gym.classes.programs.create')],
+                        ['label' => 'Program List', 'url' => route('gym.classes.programs.index'), 'active' => request()->routeIs('gym.classes.programs.index', 'gym.classes.programs.edit')],
+                        ['label' => 'Program Attendance', 'url' => route('gym.classes.programs.attendance.index'), 'active' => request()->routeIs('gym.classes.programs.attendance.*')],
+                    ]],
+                    ['label' => 'Other Options', 'children' => [
+                        ['label' => 'Classes Capacity Info', 'url' => route('gym.classes.capacity'), 'active' => request()->routeIs('gym.classes.capacity')],
+                        ['label' => 'Batchwise Attendance List', 'url' => route('gym.classes.batch-attendance'), 'active' => request()->routeIs('gym.classes.batch-attendance')],
+                        ['label' => 'Class Waiting List', 'url' => route('gym.classes.waiting-list'), 'active' => request()->routeIs('gym.classes.waiting-list')],
+                        ['label' => 'Class Attendance', 'url' => route('gym.classes.registers', 'attendance'), 'active' => request()->routeIs('gym.classes.registers') && request()->route('register') === 'attendance'],
+                        ['label' => 'Cancelled Class Register', 'url' => route('gym.classes.registers', 'cancelled'), 'active' => request()->routeIs('gym.classes.registers') && request()->route('register') === 'cancelled'],
+                        ['label' => 'Deleted Class Register', 'url' => route('gym.classes.registers', 'deleted'), 'active' => request()->routeIs('gym.classes.registers') && request()->route('register') === 'deleted'],
+                        ['label' => 'Class Feedbacks', 'url' => route('gym.classes.feedback'), 'active' => request()->routeIs('gym.classes.feedback')],
+                        ['label' => 'Session Requests & Feedbacks', 'url' => route('gym.classes.session-feedback'), 'active' => request()->routeIs('gym.classes.session-feedback')],
+                        ['label' => 'Daily Booking Appointment', 'url' => route('gym.appointments.index'), 'active' => request()->routeIs('gym.appointments.*')],
+                    ]],
+                ]],
                 ['label' => 'Notifications', 'icon' => 'bell', 'children' => [
                     ['label' => 'Notifications', 'url' => route('gym.notifications.create'), 'active' => request()->routeIs('gym.notifications.create')],
                     ['label' => 'WhatsApp Settings', 'url' => route('gym.notifications.whatsapp.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp.*')],
@@ -118,8 +139,8 @@ class AdminPanel
                 ['label' => 'Trainers', 'icon' => 'dumbbell', 'children' => [
                     ['label' => 'Add Trainer', 'url' => route('gym.trainers.create'), 'active' => request()->routeIs('gym.trainers.create')],
                     ['label' => 'My Trainers', 'url' => route('gym.trainers.index'), 'active' => request()->routeIs('gym.trainers.index', 'gym.trainers.show', 'gym.trainers.edit')],
-                    ['label' => 'Client Transformations', 'url' => route('gym.transformations.index'), 'active' => request()->routeIs('gym.transformations.*')],
-                    ['label' => 'Leave Requests', 'url' => route('gym.leave-requests.index'), 'active' => request()->routeIs('gym.leave-requests.*')],
+                    ['label' => 'Manage Client Transformations', 'url' => route('gym.transformations.index'), 'active' => request()->routeIs('gym.transformations.*')],
+                    ['label' => 'Trainer Leave Requests', 'url' => route('gym.leave-requests.index'), 'active' => request()->routeIs('gym.leave-requests.*')],
                 ]],
                 ['label' => 'Staff', 'icon' => 'user', 'children' => [
                     ['label' => 'Add Staff Account', 'url' => route('gym.staff.create'), 'active' => request()->routeIs('gym.staff.create')],
@@ -145,7 +166,6 @@ class AdminPanel
                     ['label' => 'Add Social Links & QR', 'url' => route('gym.app-settings.settings.edit', 'social'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'social'],
                     ['label' => 'Measurement Settings', 'url' => route('gym.app-settings.settings.edit', 'measurements'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'measurements'],
                 ]],
-                ['label' => 'Classes', 'icon' => 'clock', 'children' => self::placeholders(['Timetable', 'Bookings'])],
                 ['label' => 'Payments', 'icon' => 'document', 'children' => self::placeholders(['Invoices', 'Payments', 'Expenses'])],
                 ['label' => 'Accounts', 'icon' => 'credit-card', 'children' => [
                     ['label' => 'Account Registers', 'children' => collect(AccountOptions::REGISTERS)->map(fn (array $definition, string $key): array => [

@@ -100,6 +100,10 @@ class StoreEnquiryRequest extends FormRequest
             'secondary_tag' => ['nullable', Rule::in(EnquiryOptions::keys('tag')), 'different:primary_tag'],
             'assigned_trainer_id' => ['nullable', 'integer', Rule::in($trainerIds)],
             'followup_stage' => ['nullable', Rule::in(EnquiryOptions::keys('followup_stage'))],
+            'batch_id' => ['nullable', 'integer', Rule::exists('batches', 'id')->where(fn ($query) => $query
+                ->whereIn('branch_id', $this->branchContext()->branches()->pluck('id'))
+                ->where('branch_id', $this->integer('branch_id'))
+                ->whereNull('deactivated_at'))],
 
             // Remarks & referral
             'remarks' => ['nullable', 'string', 'max:2000'],
@@ -152,6 +156,7 @@ class StoreEnquiryRequest extends FormRequest
             'client_rep_id.in' => 'Choose a client rep from your team.',
             'assigned_trainer_id.in' => 'Choose one of your trainers.',
             'referred_by_user_id.in' => 'Choose someone from your team.',
+            'batch_id.exists' => 'Choose an active batch of the selected branch.',
         ];
     }
 

@@ -44,7 +44,7 @@ class StoreMemberRequest extends StoreEnquiryRequest
     {
         $rules = Arr::except($this->enquiryRules(), [
             'customer_first_name', 'customer_last_name', 'guardian_first_name', 'guardian_last_name',
-            'source_enquiry', 'followup_stage', 'occupation',
+            'source_enquiry', 'followup_stage', 'occupation', 'batch_id',
         ]);
 
         return [

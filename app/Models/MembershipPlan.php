@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Support\MembershipPlanOptions;
 use Database\Factories\MembershipPlanFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -52,7 +54,35 @@ class MembershipPlan extends Model
             'is_free_trial' => 'boolean',
             'price' => 'decimal:2',
             'discounted_price' => 'decimal:2',
+            'deactivated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The plan code shown in the plan list, e.g. MP-000012.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function code(): Attribute
+    {
+        return Attribute::get(fn (): string => 'MP-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT));
+    }
+
+    /**
+     * The plan id in a plan code such as "MP-000012" or "mp-12".
+     */
+    public static function idFromCode(string $code): ?int
+    {
+        return preg_match('/^MP-?0*(\d{1,18})$/i', trim($code), $matches) === 1 ? (int) $matches[1] : null;
+    }
+
+    /**
+     * Plans that can still be sold.
+     */
+    #[Scope]
+    protected function active(Builder $query): void
+    {
+        $query->whereNull('deactivated_at');
     }
 
     /**

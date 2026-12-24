@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Models\Gym;
 use App\Models\MembershipPlan;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -176,7 +177,7 @@ test('the plan list shows only the gym\'s plans in app order', function () {
     $this->actingAs($this->owner)
         ->get(route('gym.membership-plans.index'))
         ->assertOk()
-        ->assertSeeInOrder(['PT Plan', 'Personal Training / Nutrition', 'Prince Yogi', 'Gold Plan', '₹4,000.00', '₹3,500.00'])
+        ->assertSeeInOrder(['PT Plan', 'Prince Yogi', 'Personal Training / Nutrition', 'Gold Plan', '₹4,000.00', '₹3,500.00'])
         ->assertDontSee('Other Gym Plan')
         ->assertSee('2 plans');
 });
@@ -193,12 +194,75 @@ test('the memberships menu groups its pages into sub menus', function () {
 
     $response->assertSeeInOrder([
         'Memberships',
-        'Membership', 'My Membership Plans', 'Add Membership Plan',
+        'Membership Plans', 'Create Membership Plan', 'My Membership Plans',
         'Subscriptions',
-        'Coupons', 'Add Coupon', 'My Coupons',
-        'Combos', 'Add Combo Offer', 'My Combo Offers',
+        'Coupon', 'Create Coupon', 'My Coupons',
+        'Combo Offer', 'Add Combo Offer', 'Combo Offer List',
     ]);
 
     expect(preg_match_all('/class="sidebar-subgroup"\s+data-open/', $response->getContent()))->toBe(1);
     expect($response->getContent())->toMatch('/aria-current="page"[^>]*>\s*My Coupons<\/a>/');
+});
+
+test('a plan is edited and keeps its saved values in the form', function () {
+    $plan = MembershipPlan::factory()->for($this->gym)->create(['name' => 'Gold Plan', 'price' => 4000]);
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.membership-plans.edit', $plan))
+        ->assertOk()
+        ->assertSee('Edit Membership Plan')
+        ->assertSee('value="Gold Plan"', false);
+
+    $this->actingAs($this->owner)
+        ->put(route('gym.membership-plans.update', $plan), planForm(['name' => 'Gold Plus', 'price' => '4500', 'trainer_ids' => [$this->trainer->id]]))
+        ->assertRedirect(route('gym.membership-plans.index'));
+
+    expect($plan->refresh())->name->toBe('Gold Plus')->price->toBe('4500.00')
+        ->and($plan->trainers->pluck('id')->all())->toBe([$this->trainer->id]);
+});
+
+test('another gym plan cannot be edited', function () {
+    $plan = MembershipPlan::factory()->create();
+
+    $this->actingAs($this->owner)->get(route('gym.membership-plans.edit', $plan))->assertNotFound();
+    $this->actingAs($this->owner)->put(route('gym.membership-plans.update', $plan), planForm())->assertNotFound();
+});
+
+test('a deactivated plan leaves the list and is no longer offered for coupons', function () {
+    $plan = MembershipPlan::factory()->for($this->gym)->create(['name' => 'Retired Plan']);
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.membership-plans.bulk'), ['action' => 'deactivate', 'ids' => [$plan->id]])
+        ->assertSessionHas('status', '1 plan deactivated.');
+
+    $this->actingAs($this->owner)->get(route('gym.membership-plans.index'))->assertDontSee('Retired Plan');
+    $this->actingAs($this->owner)->get(route('gym.membership-plans.index', ['view' => 'deactivated']))->assertSee('Retired Plan');
+    $this->actingAs($this->owner)->get(route('gym.coupons.create'))->assertDontSee('Retired Plan');
+});
+
+test('a sold plan is kept when deleting', function () {
+    $sold = MembershipPlan::factory()->for($this->gym)->create();
+    $unsold = MembershipPlan::factory()->for($this->gym)->create();
+    Subscription::factory()->create(['membership_plan_id' => $sold->id]);
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.membership-plans.bulk'), ['action' => 'delete', 'ids' => [$sold->id, $unsold->id]])
+        ->assertSessionHas('status', '1 plan deleted. 1 sold plan kept: deactivate it instead.');
+
+    expect($sold->fresh())->not->toBeNull()
+        ->and($unsold->fresh())->toBeNull();
+});
+
+test('the plan list is searched by name or code, filtered by category and exported', function () {
+    $gold = MembershipPlan::factory()->for($this->gym)->create(['name' => 'Gold Plan', 'categories' => ['weight_training']]);
+    MembershipPlan::factory()->for($this->gym)->personalTraining()->create(['name' => 'PT Plan']);
+
+    $this->actingAs($this->owner)->get(route('gym.membership-plans.index', ['search' => $gold->code]))
+        ->assertSee('Gold Plan')->assertDontSee('PT Plan');
+    $this->actingAs($this->owner)->get(route('gym.membership-plans.index', ['category' => 'weight_training']))
+        ->assertSee('Gold Plan')->assertDontSee('PT Plan');
+
+    $csv = $this->actingAs($this->owner)->get(route('gym.membership-plans.export', ['search' => 'Gold']))->assertOk()->streamedContent();
+
+    expect($csv)->toContain('Plan Name')->toContain('Plan Code')->toContain('Gold Plan')->toContain($gold->code)->not->toContain('PT Plan');
 });

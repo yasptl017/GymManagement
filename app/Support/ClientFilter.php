@@ -38,7 +38,7 @@ class ClientFilter
      */
     public const array PANEL_FIELDS = [
         'source_promotion', 'gender', 'employment_status', 'convertibility', 'client_rep', 'assigned_trainer',
-        'member_status', 'service', 'client_type',
+        'member_status', 'service', 'client_type', 'batch',
     ];
 
     /**
@@ -105,6 +105,9 @@ class ClientFilter
                 ? $query->whereNull('client_rep_id')
                 : $query->where('client_rep_id', $value))
             ->when($this->get('assigned_trainer'), fn (Builder $query, string $value) => $query->where('assigned_trainer_id', $value))
+            ->when($this->get('batch'), fn (Builder $query, string $value) => $value === 'none'
+                ? $query->whereNull('batch_id')
+                : $query->where('batch_id', $value))
             ->when($this->get('client_type'), fn (Builder $query, string $value) => $value === 'member' ? $query->members() : $query->prospects())
             ->when($this->get('member_status'), fn (Builder $query, string $value) => match ($value) {
                 'live' => $query->whereHas('subscriptions', fn (Builder $query) => $query->active()),

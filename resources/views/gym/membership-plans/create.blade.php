@@ -3,15 +3,17 @@
     use App\Support\MembershipPlanOptions;
 
     $isOn = fn (string $name): bool => filter_var(old($name, $values[$name] ?? false), FILTER_VALIDATE_BOOLEAN);
-    $selectedCategories = old('categories', []);
-    $selectedTrainers = array_map('intval', old('trainer_ids', []));
+    $plan ??= null;
+    $title = $plan ? 'Edit Membership Plan' : 'Add Membership Plan';
+    $selectedCategories = old('categories', $values['categories'] ?? []);
+    $selectedTrainers = array_map('intval', old('trainer_ids', $values['trainer_ids'] ?? []));
     $optionalTextFields = ['appointment_type', ...array_keys(StoreMembershipPlanRequest::TEXT_SECTIONS)];
     $showOptionalFields = $errors->hasAny(['app_sequence', 'image', ...$optionalTextFields])
-        || collect($optionalTextFields)->contains(fn (string $field): bool => filled(old($field)));
+        || collect($optionalTextFields)->contains(fn (string $field): bool => filled(old($field, $values[$field] ?? null)));
     $checkboxClass = 'flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-checked:text-indigo-700';
 @endphp
 
-<x-layouts.admin title="Add Membership Plan" :panel="\App\Support\AdminPanel::Gym">
+<x-layouts.admin :title="$title" :panel="\App\Support\AdminPanel::Gym">
     <x-slot:header>
         <div>
             <nav class="mb-1 flex items-center gap-1 text-xs text-slate-500" aria-label="Breadcrumb">
@@ -19,9 +21,9 @@
                 <x-admin.icon name="chevron-right" class="size-3" />
                 <a href="{{ route('gym.membership-plans.index') }}" class="hover:text-slate-700">Membership Plans</a>
                 <x-admin.icon name="chevron-right" class="size-3" />
-                <span class="text-slate-700">Add</span>
+                <span class="text-slate-700">{{ $plan?->name ?? 'Add' }}</span>
             </nav>
-            <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Add Membership Plan</h1>
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-900">{{ $title }}</h1>
             <p class="mt-1 text-sm text-slate-500">Plans are available at all your branches. Fields marked <span class="text-rose-500">*</span> are required.</p>
         </div>
     </x-slot:header>
@@ -32,13 +34,16 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('gym.membership-plans.store') }}" enctype="multipart/form-data" class="flex flex-col gap-6" autocomplete="off" novalidate>
+    <form method="POST" action="{{ $plan ? route('gym.membership-plans.update', $plan) : route('gym.membership-plans.store') }}" enctype="multipart/form-data" class="flex flex-col gap-6" autocomplete="off" novalidate>
         @csrf
+        @if ($plan)
+            @method('PUT')
+        @endif
 
         {{-- Basic information --}}
         <x-form.section title="Basic Information" description="Fill in basic information for documentation purpose." icon="user">
-            <x-form.input name="name" label="Membership Plan Name" placeholder="e.g. Platinum membership" maxlength="200" required class="sm:col-span-2" />
-            <x-form.textarea name="description" label="Membership Plan Description" rows="4" class="sm:col-span-2 xl:col-span-3" />
+            <x-form.input name="name" label="Membership Plan Name" :value="$values['name'] ?? null" placeholder="e.g. Platinum membership" maxlength="200" required class="sm:col-span-2" />
+            <x-form.textarea name="description" label="Membership Plan Description" :value="$values['description'] ?? null" rows="4" class="sm:col-span-2 xl:col-span-3" />
 
             <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
                 <legend class="mb-1.5 text-sm font-medium text-slate-700">Membership Category <span class="text-rose-500" aria-hidden="true">*</span></legend>
@@ -112,7 +117,7 @@
         <x-form.section title="Pricing & Duration" description="How long the plan runs and what it costs." icon="credit-card">
             <x-form.field name="tenure" label="Membership Plan Tenure" required>
                 <div class="flex gap-2">
-                    <x-form.control name="tenure" type="number" min="1" max="3650" placeholder="e.g. 3" data-digits-only required class="w-24" />
+                    <x-form.control name="tenure" type="number" :value="$values['tenure'] ?? null" min="1" max="3650" placeholder="e.g. 3" data-digits-only required class="w-24" />
                     <select name="tenure_unit" aria-label="Tenure unit" class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
                         @foreach (MembershipPlanOptions::for('tenure_unit') as $value => $label)
                             <option value="{{ $value }}" @selected(old('tenure_unit', $values['tenure_unit']) === $value)>{{ $label }}</option>
@@ -127,7 +132,7 @@
                 Is One Time
             </label>
 
-            <x-form.input name="freeze_days" label="Membership Plan Freeze Days" type="number" min="0" max="3650" placeholder="e.g. 3" hint="Days a member can freeze this plan for." data-digits-only />
+            <x-form.input name="freeze_days" label="Membership Plan Freeze Days" :value="$values['freeze_days'] ?? null" type="number" min="0" max="3650" placeholder="e.g. 3" hint="Days a member can freeze this plan for." data-digits-only />
 
             <div class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
                 <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
@@ -138,8 +143,8 @@
             </div>
 
             <div data-show-if="!is_free_trial" @class(['grid grid-cols-1 gap-x-5 gap-y-4 sm:col-span-2 sm:grid-cols-2 xl:col-span-3 xl:grid-cols-3', 'hidden' => $isOn('is_free_trial')])>
-                <x-form.input name="price" label="Price (₹)" type="number" step="0.01" min="0" placeholder="e.g. 4000" required />
-                <x-form.input name="discounted_price" label="Discounted Price (₹)" type="number" step="0.01" min="0" />
+                <x-form.input name="price" label="Price (₹)" :value="$values['price'] ?? null" type="number" step="0.01" min="0" placeholder="e.g. 4000" required />
+                <x-form.input name="discounted_price" label="Discounted Price (₹)" :value="$values['discounted_price'] ?? null" type="number" step="0.01" min="0" />
                 <x-form.field name="total_price" label="Total (₹)">
                     <output id="total_price" data-total-of="price,discounted_price" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 tabular-nums">&nbsp;</output>
                 </x-form.field>
@@ -157,27 +162,31 @@
         <div id="optional-fields" @class(['flex flex-col gap-6', 'hidden' => ! $showOptionalFields])>
             <x-form.section title="App Display" description="Order and picture of the plan in the app." icon="settings">
                 <x-form.input name="app_sequence" label="Membership Plan Sequencing in App" type="number" min="0" max="9999" :value="$values['app_sequence']" hint="Lower numbers are shown first." data-digits-only />
-                <x-form.field name="image" label="Membership Plan Image" hint="JPG, PNG or WebP, up to 2 MB." class="sm:col-span-2">
+                <x-form.field name="image" label="Membership Plan Image" hint="{{ $plan?->image_path ? 'A plan image is saved. Choose a file to replace it. ' : '' }}JPG, PNG or WebP, up to 2 MB." class="sm:col-span-2">
                     <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100">
                 </x-form.field>
             </x-form.section>
 
             <x-form.section title="Plan Details" description="Extra information shown to customers in the app." icon="document">
                 @foreach (StoreMembershipPlanRequest::TEXT_SECTIONS as $field => $label)
-                    <x-form.textarea :name="$field" :label="$label" rows="3" />
+                    <x-form.textarea :name="$field" :label="$label" :value="$values[$field] ?? null" rows="3" />
                 @endforeach
             </x-form.section>
 
             <x-form.section title="Appointment Per Membership" description="Based on the appointment type, members can interact with a trainer via live session." icon="clock">
-                <x-form.select name="appointment_type" label="Appointment Type" :options="MembershipPlanOptions::for('appointment_type')" placeholder="Select An Appointment Type" />
+                <x-form.select name="appointment_type" label="Appointment Type" :options="MembershipPlanOptions::for('appointment_type')" placeholder="Select An Appointment Type" :value="$values['appointment_type'] ?? null" />
             </x-form.section>
         </div>
 
         {{-- Actions --}}
         <div class="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:px-6">
             <a href="{{ route('gym.membership-plans.index') }}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:mr-auto">Back</a>
-            <button type="submit" name="action" value="save" class="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100">Save</button>
-            <button type="submit" name="action" value="save_and_close" class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Save &amp; Close</button>
+            @if ($plan)
+                <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Save changes</button>
+            @else
+                <button type="submit" name="action" value="save" class="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100">Save</button>
+                <button type="submit" name="action" value="save_and_close" class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Save &amp; Close</button>
+            @endif
         </div>
     </form>
 </x-layouts.admin>

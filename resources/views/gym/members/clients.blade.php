@@ -44,7 +44,7 @@
     <section class="rounded-xl border border-slate-200 bg-white">
         @include('gym.members.partials.client-filters', [
             'route' => 'gym.members.clients',
-            'fields' => ['source_promotion', 'employment_status', 'convertibility', 'client_rep', 'gender', 'client_type', 'assigned_trainer'],
+            'fields' => ['source_promotion', 'employment_status', 'convertibility', 'client_rep', 'batch', 'gender', 'client_type', 'assigned_trainer'],
         ])
 
         {{-- Bulk actions --}}

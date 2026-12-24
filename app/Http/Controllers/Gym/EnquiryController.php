@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\ListEnquiriesRequest;
 use App\Http\Requests\Gym\StoreEnquiryRequest;
 use App\Http\Requests\Gym\UpdateEnquiryRequest;
+use App\Models\Batch;
 use App\Models\Enquiry;
 use App\Support\BranchContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -197,6 +198,7 @@ class EnquiryController extends Controller
             'selectedBranch' => $branchContext->selected(),
             'employees' => $branchContext->employees(),
             'trainers' => $branchContext->trainers(),
+            'batches' => Batch::query()->whereIn('branch_id', $branchContext->branches()->pluck('id'))->active()->with('branch')->orderBy('start_time')->get(),
         ]);
     }
 }

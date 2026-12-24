@@ -20,7 +20,7 @@ test('the memberships dropdown links to the combo offer pages', function () {
         ->get(route('gym.dashboard'))
         ->assertSee('Add Combo Offer')
         ->assertSee(route('gym.combo-offers.create'))
-        ->assertSee('My Combo Offers')
+        ->assertSee('Combo Offer List')
         ->assertSee(route('gym.combo-offers.index'));
 });
 
@@ -91,4 +91,30 @@ test('members cannot manage combo offers', function () {
     $this->actingAs($member)->get(route('gym.combo-offers.index'))->assertForbidden();
     $this->actingAs($member)->get(route('gym.combo-offers.create'))->assertForbidden();
     $this->actingAs($member)->post(route('gym.combo-offers.store'), ['name' => 'Combo'])->assertForbidden();
+});
+
+test('combo offers are deactivated, deleted and searched', function () {
+    $combo = ComboOffer::factory()->for($this->gym)->create(['name' => 'Festive Combo']);
+    $other = ComboOffer::factory()->for($this->gym)->create(['name' => 'Student Combo']);
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.combo-offers.bulk'), ['action' => 'deactivate', 'ids' => [$combo->id]])
+        ->assertSessionHas('status', '1 combo offer deactivated.');
+    expect($combo->refresh()->deactivated_at)->not->toBeNull();
+
+    $this->actingAs($this->owner)->get(route('gym.combo-offers.index', ['search' => 'festive']))
+        ->assertSeeInOrder(['Festive Combo', 'Deactivated'])->assertDontSee('Student Combo');
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.combo-offers.bulk'), ['action' => 'delete', 'ids' => [$other->id]])
+        ->assertSessionHas('status', '1 combo offer deleted.');
+    expect($other->fresh())->toBeNull();
+});
+
+test('another gym combo offer cannot be deleted', function () {
+    $combo = ComboOffer::factory()->create();
+
+    $this->actingAs($this->owner)->post(route('gym.combo-offers.bulk'), ['action' => 'delete', 'ids' => [$combo->id]]);
+
+    expect($combo->fresh())->not->toBeNull();
 });

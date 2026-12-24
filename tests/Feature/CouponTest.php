@@ -37,7 +37,7 @@ function couponForm(array $overrides = []): array
 test('the memberships dropdown links to the coupon pages', function () {
     $this->actingAs($this->owner)
         ->get(route('gym.dashboard'))
-        ->assertSee('Add Coupon')
+        ->assertSee('Create Coupon')
         ->assertSee(route('gym.coupons.create'))
         ->assertSee('My Coupons')
         ->assertSee(route('gym.coupons.index'));
@@ -208,4 +208,49 @@ test('members cannot manage coupons', function () {
     $this->actingAs($member)->get(route('gym.coupons.index'))->assertForbidden();
     $this->actingAs($member)->get(route('gym.coupons.create'))->assertForbidden();
     $this->actingAs($member)->post(route('gym.coupons.store'), couponForm())->assertForbidden();
+});
+
+test('a coupon is edited and may keep its own code', function () {
+    $coupon = Coupon::factory()->for($this->gym)->create(['code' => '30FIRST100', 'starts_on' => '2026-12-01']);
+    Coupon::factory()->for($this->gym)->create(['code' => 'TAKEN']);
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.coupons.edit', $coupon))
+        ->assertOk()
+        ->assertSee('value="2026-12-01"', false);
+
+    $this->actingAs($this->owner)
+        ->put(route('gym.coupons.update', $coupon), couponForm(['code' => 'taken']))
+        ->assertSessionHasErrors(['code' => 'You already have a coupon with this code.']);
+
+    $this->actingAs($this->owner)
+        ->put(route('gym.coupons.update', $coupon), couponForm(['name' => 'Renamed', 'discount' => '25']))
+        ->assertRedirect(route('gym.coupons.index'));
+
+    expect($coupon->refresh())->name->toBe('Renamed')->code->toBe('30FIRST100')->discount->toBe('25.00');
+});
+
+test('another gym coupon cannot be edited or deactivated', function () {
+    $coupon = Coupon::factory()->create();
+
+    $this->actingAs($this->owner)->get(route('gym.coupons.edit', $coupon))->assertNotFound();
+    $this->actingAs($this->owner)->post(route('gym.coupons.bulk'), ['action' => 'deactivate', 'ids' => [$coupon->id]]);
+
+    expect($coupon->refresh()->deactivated_at)->toBeNull();
+});
+
+test('a deactivated coupon shows as deactivated and is found by its status', function () {
+    $coupon = Coupon::factory()->for($this->gym)->create(['name' => 'Diwali Offer', 'code' => 'DIWALI']);
+    Coupon::factory()->for($this->gym)->create(['name' => 'Summer Offer', 'code' => 'SUMMER']);
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.coupons.bulk'), ['action' => 'deactivate', 'ids' => [$coupon->id]])
+        ->assertSessionHas('status', '1 coupon deactivated.');
+
+    expect($coupon->refresh()->status)->toBe('deactivated');
+
+    $this->actingAs($this->owner)->get(route('gym.coupons.index', ['status' => 'deactivated']))
+        ->assertSeeInOrder(['Diwali Offer', 'DIWALI', 'Deactivated'])->assertDontSee('Summer Offer');
+    $this->actingAs($this->owner)->get(route('gym.coupons.index', ['search' => 'summ']))
+        ->assertSee('Summer Offer')->assertDontSee('Diwali Offer');
 });

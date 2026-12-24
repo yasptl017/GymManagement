@@ -31,6 +31,7 @@ class Enquiry extends Model
         'assigned_trainer_id', 'followup_stage', 'remarks', 'referred_by_user_id', 'referred_member_code',
         'third_party_referral_name', 'employment_status', 'occupation', 'interested_in', 'city', 'state',
         'country', 'pincode', 'guardian_first_name', 'guardian_last_name', 'guardian_email', 'guardian_relation',
+        'batch_id',
     ];
 
     /**
@@ -270,6 +271,16 @@ class Enquiry extends Model
     public function referredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'referred_by_user_id');
+    }
+
+    /**
+     * The member's fixed batch.
+     *
+     * @return BelongsTo<Batch, $this>
+     */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(Batch::class);
     }
 
     /**

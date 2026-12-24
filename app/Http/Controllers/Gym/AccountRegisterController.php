@@ -112,7 +112,7 @@ class AccountRegisterController extends Controller
     {
         $s = (new AccountRegisters([], $context))->subscriptions()->with(['member', 'branch', 'membershipPlan'])->findOrFail($subscription->id);
 
-        return view('gym.accounts.subscription', ['subscription' => $s, 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->gymOrFail()->membershipPlans()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->orderByDesc('paid_on')->get()]);
+        return view('gym.accounts.subscription', ['subscription' => $s, 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->gymOrFail()->membershipPlans()->active()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->orderByDesc('paid_on')->get()]);
     }
 
     public function transaction(AccountTransactionRequest $request, Subscription $subscription, BranchContext $context, AccountTransactions $transactions): RedirectResponse

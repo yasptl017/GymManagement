@@ -10,6 +10,7 @@
 
     $query = request()->query();
     $withQuery = fn (array $changes): string => route($route, array_filter([...$query, ...$changes, 'page' => null], fn ($value) => $value !== null && $value !== ''));
+    $batchOptions = \App\Models\Batch::query()->whereIn('branch_id', app(\App\Support\BranchContext::class)->branches()->pluck('id'))->orderBy('name')->pluck('name', 'id')->all();
     $activeFilters = $filter->activePanelFilters();
     $isDeactivatedView = $filter->showsDeactivated();
 
@@ -19,6 +20,7 @@
         'member_status' => ClientFilter::MEMBER_STATUSES[$value] ?? $value,
         'client_type' => ClientFilter::CLIENT_TYPES[$value] ?? $value,
         'service' => MembershipPlanOptions::categories()[$value] ?? $value,
+        'batch' => $value === 'none' ? 'No Batch' : ($batchOptions[$value] ?? $value),
         default => EnquiryOptions::label($field, $value) ?? (string) $value,
     };
 @endphp
@@ -103,6 +105,9 @@
                         @break
                     @case('service')
                         <x-form.select name="service" label="Services" :options="MembershipPlanOptions::categories()" :value="$filter->get('service')" placeholder="All Service" />
+                        @break
+                    @case('batch')
+                        <x-form.select name="batch" label="Batch List" :options="['none' => 'Not Assigned'] + $batchOptions" :value="$filter->get('batch')" placeholder="All Batch" />
                         @break
                     @case('client_type')
                         <x-form.select name="client_type" label="Client Type" :options="ClientFilter::CLIENT_TYPES" :value="$filter->get('client_type')" placeholder="All Clients" />

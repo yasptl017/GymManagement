@@ -22,6 +22,16 @@ class ComboOffer extends Model
     protected $fillable = ['name'];
 
     /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['deactivated_at' => 'datetime'];
+    }
+
+    /**
      * What the plans in the combo sell for together, e.g. "5500.00".
      *
      * @return Attribute<string, never>

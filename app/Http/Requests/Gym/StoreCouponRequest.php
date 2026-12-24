@@ -52,7 +52,7 @@ class StoreCouponRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:200'],
-            'code' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('coupons')->where('gym_id', $gym?->id)],
+            'code' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('coupons')->where('gym_id', $gym?->id)->ignore($this->route('coupon'))],
             'type' => ['required', Rule::in(CouponOptions::keys('type'))],
             'discount' => [
                 Rule::excludeIf(! $hasDiscount), 'required', 'numeric', 'gt:0',

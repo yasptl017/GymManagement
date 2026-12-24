@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Gym;
 
+use App\Models\Batch;
 use App\Support\BranchContext;
 use App\Support\ClientFilter;
 use App\Support\EnquiryOptions;
@@ -47,6 +48,7 @@ class ListClientsRequest extends FormRequest
             'member_status' => ['nullable', Rule::in(array_keys(ClientFilter::MEMBER_STATUSES))],
             'service' => ['nullable', Rule::in(array_keys(MembershipPlanOptions::categories()))],
             'client_type' => ['nullable', Rule::in(array_keys(ClientFilter::CLIENT_TYPES))],
+            'batch' => ['nullable', Rule::in(['none', ...Batch::query()->whereIn('branch_id', $branchContext->branches()->pluck('id'))->pluck('id')->map(fn (int $id): string => (string) $id)])],
         ];
     }
 

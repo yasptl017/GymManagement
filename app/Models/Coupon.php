@@ -45,17 +45,19 @@ class Coupon extends Model
             'installment_count' => 'integer',
             'installment_interval' => 'integer',
             'interest_rate' => 'decimal:2',
+            'deactivated_at' => 'datetime',
         ];
     }
 
     /**
-     * Scheduled before its start date, expired after its expiry date, otherwise active.
+     * Deactivated by staff, scheduled before its start date, expired after its expiry date, otherwise active.
      *
      * @return Attribute<string, never>
      */
     protected function status(): Attribute
     {
         return Attribute::get(fn (): string => match (true) {
+            $this->deactivated_at !== null => 'deactivated',
             $this->starts_on?->isAfter(today()) === true => 'scheduled',
             $this->expires_on?->isBefore(today()) === true => 'expired',
             default => 'active',
