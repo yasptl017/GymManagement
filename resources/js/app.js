@@ -1,6 +1,25 @@
 import './transformations';
 import './fitness-center';
 
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-attendance-report-type]')) {
+        const entity = event.target.form.querySelector('[name="entity"]');
+        if (entity) {
+            entity.value = '';
+        }
+        event.target.form.requestSubmit();
+    }
+    if (event.target.matches('[data-attendance-period]') && event.target.value !== 'custom') {
+        event.target.form.requestSubmit();
+    }
+    if (event.target.matches('[data-attendance-date]')) {
+        const period = event.target.form.querySelector('[data-attendance-period]');
+        if (period) {
+            period.value = 'custom';
+        }
+    }
+});
+
 const root = document.documentElement;
 const desktopQuery = window.matchMedia('(min-width: 64rem)');
 const SIDEBAR_STORAGE_KEY = 'admin.sidebar';

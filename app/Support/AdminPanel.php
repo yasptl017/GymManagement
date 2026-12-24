@@ -128,6 +128,12 @@ class AdminPanel
                     ['label' => 'Staff Access Control', 'url' => route('gym.staff.access.edit'), 'active' => request()->routeIs('gym.staff.access.*')],
                     ['label' => 'Staff/Trainer Target', 'url' => route('gym.staff.targets.index'), 'active' => request()->routeIs('gym.staff.targets.*')],
                 ]],
+                ['label' => 'Attendance Reports', 'icon' => 'chart', 'children' => [
+                    ['label' => 'Staff & Trainer attendance', 'url' => route('gym.attendance-reports.team'), 'active' => request()->routeIs('gym.attendance-reports.team')],
+                    ['label' => 'Client Attendance', 'url' => route('gym.attendance-reports.clients'), 'active' => request()->routeIs('gym.attendance-reports.clients') && request('period') !== '3'],
+                    ['label' => 'Client Attendance (Last 3 Days)', 'url' => route('gym.attendance-reports.clients', ['period' => '3']), 'active' => request()->routeIs('gym.attendance-reports.clients') && request('period') === '3'],
+                    ['label' => 'Check-ins Leaderboard', 'url' => route('gym.attendance-reports.leaderboard'), 'active' => request()->routeIs('gym.attendance-reports.leaderboard')],
+                ]],
                 ['label' => 'Classes', 'icon' => 'clock', 'children' => self::placeholders(['Timetable', 'Bookings'])],
                 ['label' => 'Payments', 'icon' => 'document', 'children' => self::placeholders(['Invoices', 'Payments', 'Expenses'])],
                 ['label' => 'Accounts', 'icon' => 'credit-card', 'children' => [

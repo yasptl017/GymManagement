@@ -250,4 +250,10 @@ class Enquiry extends Model
     {
         return $this->hasMany(Subscription::class);
     }
+
+    /** @return HasMany<MemberAttendance, $this> */
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(MemberAttendance::class);
+    }
 }

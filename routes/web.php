@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\GymController as AdminGymController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Gym\AppointmentController;
+use App\Http\Controllers\Gym\AttendanceReportController;
 use App\Http\Controllers\Gym\BiometricDeviceController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\CenterAnnouncementController;
@@ -66,6 +67,14 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('gym')->name('gym.')->middleware('gym.access')->group(function () {
+        Route::prefix('attendance-reports')->name('attendance-reports.')->group(function () {
+            Route::get('/team', [AttendanceReportController::class, 'team'])->name('team');
+            Route::get('/team/export', [AttendanceReportController::class, 'team'])->name('team-export');
+            Route::get('/clients', [AttendanceReportController::class, 'clients'])->name('clients');
+            Route::get('/clients/export', [AttendanceReportController::class, 'clients'])->name('clients-export');
+            Route::get('/leaderboard', [AttendanceReportController::class, 'clients'])->name('leaderboard');
+            Route::delete('/clients/{attendance}', [AttendanceReportController::class, 'destroy'])->name('destroy');
+        });
         Route::prefix('fitness-center')->name('fitness-center.')->group(function () {
             Route::post('/centers/bulk', [FitnessCenterController::class, 'bulk'])->name('centers.bulk');
             Route::resource('centers', FitnessCenterController::class)->except('destroy');

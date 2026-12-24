@@ -90,6 +90,14 @@ class StaffAccess
 
             return $this->has('staff.'.(str_contains($name, '.attendance.') ? 'view' : $verb));
         }
+        if ($module === 'attendance-reports') {
+            return match ($action) {
+                'team', 'team-export' => $this->has('staff.view') || $this->has('trainers.view') || $this->has('members.view'),
+                'clients-export' => $this->has('members.view') && $this->has('csv.customer_attendance_listing_page'),
+                'destroy' => $this->has('members.view') && $this->has('customer_attendance.delete'),
+                default => $this->has('members.view'),
+            };
+        }
         if ($module === 'fitness-center') {
             if (str_contains($name, '.announcements.')) {
                 return $this->has(($parameters['kind'] ?? '') === 'rules' ? 'rules.enabled' : 'notices.enabled');
