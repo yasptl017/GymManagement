@@ -53,10 +53,6 @@ class AdminPanel
                     ['label' => 'Pending Approvals', 'url' => route('admin.gyms.index', ['status' => 'pending']), 'active' => $onGyms && request('status') === 'pending'],
                     ['label' => 'Suspended', 'url' => route('admin.gyms.index', ['status' => 'suspended']), 'active' => $onGyms && request('status') === 'suspended'],
                 ]],
-                ['label' => 'Subscriptions', 'icon' => 'credit-card', 'children' => self::placeholders(['Plans', 'Invoices', 'Payments'])],
-                ['label' => 'Reports', 'icon' => 'chart', 'children' => self::placeholders(['Revenue', 'Gym Growth', 'Member Activity'])],
-                ['label' => 'Users & Roles', 'icon' => 'shield', 'children' => self::placeholders(['Administrators', 'Roles & Permissions'])],
-                ['label' => 'Settings', 'icon' => 'settings', 'url' => '#', 'active' => false],
             ],
         ];
     }
@@ -166,7 +162,6 @@ class AdminPanel
                     ['label' => 'Add Social Links & QR', 'url' => route('gym.app-settings.settings.edit', 'social'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'social'],
                     ['label' => 'Measurement Settings', 'url' => route('gym.app-settings.settings.edit', 'measurements'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'measurements'],
                 ]],
-                ['label' => 'Payments', 'icon' => 'document', 'children' => self::placeholders(['Invoices', 'Payments', 'Expenses'])],
                 ['label' => 'Accounts', 'icon' => 'credit-card', 'children' => [
                     ['label' => 'Account Registers', 'children' => collect(AccountOptions::REGISTERS)->map(fn (array $definition, string $key): array => [
                         'label' => $definition['title'], 'url' => route('gym.accounts.registers.index', $key), 'active' => request()->routeIs('gym.accounts.registers.*') && request()->route('register') === $key,
@@ -200,8 +195,6 @@ class AdminPanel
                     ['label' => 'Feedback', 'url' => route('gym.fitness-center.feedback.index'), 'active' => request()->routeIs('gym.fitness-center.feedback.*')],
                 ]],
                 ['label' => 'Branches', 'icon' => 'building', 'url' => route('gym.branches.index'), 'active' => request()->routeIs('gym.branches.*')],
-                ['label' => 'Reports', 'icon' => 'chart', 'url' => '#', 'active' => false],
-                ['label' => 'Settings', 'icon' => 'settings', 'url' => '#', 'active' => false],
             ]),
         ];
     }
@@ -217,16 +210,5 @@ class AdminPanel
         $access = app(StaffAccess::class);
 
         return $access->isStaff() ? $access->navigation($navigation) : $navigation;
-    }
-
-    /**
-     * Sub-menu entries for pages that are not built yet.
-     *
-     * @param  list<string>  $labels
-     * @return list<NavChild>
-     */
-    private static function placeholders(array $labels): array
-    {
-        return array_map(fn (string $label): array => ['label' => $label, 'url' => '#', 'active' => false], $labels);
     }
 }

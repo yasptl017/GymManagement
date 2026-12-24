@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\AdminPanel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -39,3 +40,14 @@ test('the gyms page can be searched', function () {
         ->assertSee('Peak Performance Club')
         ->assertDontSee('Muscle Factory');
 });
+
+test('every sidebar link of both panels opens a page', function (string $panel) {
+    $urls = collect(AdminPanel::config($panel)['navigation'])
+        ->flatMap(fn (array $item): array => [$item, ...($item['children'] ?? [])])
+        ->flatMap(fn (array $item): array => [$item, ...($item['children'] ?? [])])
+        ->pluck('url')
+        ->filter();
+
+    expect($urls)->not->toBeEmpty()
+        ->and($urls->filter(fn (string $url): bool => str_starts_with($url, '#'))->all())->toBe([]);
+})->with([AdminPanel::SuperAdmin, AdminPanel::Gym]);
