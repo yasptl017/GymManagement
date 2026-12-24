@@ -16,6 +16,7 @@ use App\Http\Controllers\Gym\BiometricDeviceController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\CenterAnnouncementController;
 use App\Http\Controllers\Gym\CenterFeedbackController;
+use App\Http\Controllers\Gym\CheckInController;
 use App\Http\Controllers\Gym\ClassBookingController;
 use App\Http\Controllers\Gym\ClassReportController;
 use App\Http\Controllers\Gym\ClientDatabaseController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\Gym\EnquiryBulkActionController;
 use App\Http\Controllers\Gym\EnquiryController;
 use App\Http\Controllers\Gym\EnquiryExportController;
 use App\Http\Controllers\Gym\EnquiryFollowUpController;
+use App\Http\Controllers\Gym\EnquirySignatureController;
 use App\Http\Controllers\Gym\EnquiryStageController;
 use App\Http\Controllers\Gym\EquipmentController;
 use App\Http\Controllers\Gym\FitnessCenterController;
@@ -46,6 +48,8 @@ use App\Http\Controllers\Gym\NotificationController;
 use App\Http\Controllers\Gym\OtherBranchMemberController;
 use App\Http\Controllers\Gym\ProgramAttendanceController;
 use App\Http\Controllers\Gym\ProgramController;
+use App\Http\Controllers\Gym\QrCodeController;
+use App\Http\Controllers\Gym\QuickBillingController;
 use App\Http\Controllers\Gym\StaffAccessControlController;
 use App\Http\Controllers\Gym\StaffAttendanceController;
 use App\Http\Controllers\Gym\StaffBulkActionController;
@@ -56,13 +60,35 @@ use App\Http\Controllers\Gym\TrainerAttendanceController;
 use App\Http\Controllers\Gym\TrainerBulkActionController;
 use App\Http\Controllers\Gym\TrainerController;
 use App\Http\Controllers\Gym\TrainerLeaveRequestController;
+use App\Http\Controllers\Gym\WebLinkController;
 use App\Http\Controllers\Gym\WhatsappApiController;
 use App\Http\Controllers\Gym\WhatsappSettingController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Site\CheckInController as SiteCheckInController;
+use App\Http\Controllers\Site\EnquiryFormController;
+use App\Http\Controllers\Site\LandingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
+});
+
+Route::prefix('c/{branch:public_code}')->name('site.')->group(function () {
+    Route::get('/', [LandingController::class, 'home'])->name('home');
+    Route::get('/packages', [LandingController::class, 'packages'])->name('packages');
+    Route::get('/trainers', [LandingController::class, 'trainers'])->name('trainers');
+    Route::get('/about', [LandingController::class, 'about'])->name('about');
+    Route::get('/info/{kind}', [LandingController::class, 'announcements'])->name('announcements');
+    Route::get('/our-app', [LandingController::class, 'app'])->name('app');
+    Route::get('/self-service', [LandingController::class, 'selfService'])->name('self-service');
+    Route::get('/images/{image}', [LandingController::class, 'image'])->withoutScopedBindings()->name('image');
+    Route::get('/trainers/{trainer}/photo', [LandingController::class, 'trainerPhoto'])->withoutScopedBindings()->name('trainer-photo');
+    Route::get('/enquiry/{variant?}', [EnquiryFormController::class, 'create'])->whereIn('variant', ['client-rep', 'client-rep-optional'])->name('enquiry.create');
+    Route::post('/enquiry/{variant?}', [EnquiryFormController::class, 'store'])->whereIn('variant', ['client-rep', 'client-rep-optional'])->middleware('throttle:10,1')->name('enquiry.store');
+    Route::get('/enrollment', [EnquiryFormController::class, 'createEnrollment'])->name('enrollment.create');
+    Route::post('/enrollment', [EnquiryFormController::class, 'storeEnrollment'])->middleware('throttle:10,1')->name('enrollment.store');
+    Route::get('/check-in', [SiteCheckInController::class, 'show'])->name('check-in.show');
+    Route::post('/check-in', [SiteCheckInController::class, 'store'])->middleware('throttle:30,1')->name('check-in.store');
 });
 
 Route::middleware('guest')->group(function () {
@@ -151,6 +177,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/enquiries/export', EnquiryExportController::class)->name('enquiries.export');
         Route::get('/enquiries/analysis', EnquiryAnalysisController::class)->name('enquiries.analysis');
         Route::post('/enquiries/bulk', EnquiryBulkActionController::class)->name('enquiries.bulk');
+        Route::get('/enquiries/{enquiry}/signature', EnquirySignatureController::class)->name('enquiries.signature');
         Route::get('/enquiries/{enquiry}/edit', [EnquiryController::class, 'edit'])->name('enquiries.edit');
         Route::put('/enquiries/{enquiry}', [EnquiryController::class, 'update'])->name('enquiries.update');
         Route::patch('/enquiries/{enquiry}/stage', EnquiryStageController::class)->name('enquiries.stage');
@@ -230,6 +257,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/notifications/whatsapp-api/verify', [WhatsappApiController::class, 'verify'])->middleware('throttle:10,1')->name('notifications.whatsapp-api.verify');
         Route::post('/notifications/whatsapp-api/test', [WhatsappApiController::class, 'test'])->middleware('throttle:10,1')->name('notifications.whatsapp-api.test');
         Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+        Route::get('/billing/quick', [QuickBillingController::class, 'create'])->name('billing.create');
+        Route::post('/billing/quick', [QuickBillingController::class, 'store'])->name('billing.store');
         Route::get('/subscriptions/export', [SubscriptionController::class, 'export'])->name('subscriptions.export');
         Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
         Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');
@@ -264,6 +293,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/trainers/{trainer}/photo', [TrainerController::class, 'photo'])->name('trainers.photo');
         Route::delete('/trainers/{trainer}/attendances', [TrainerAttendanceController::class, 'destroy'])->name('trainers.attendances.destroy');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+        Route::get('/qr-codes', [QrCodeController::class, 'index'])->name('qr-codes.index');
+        Route::get('/qr-codes/page-settings', [WebLinkController::class, 'edit'])->name('qr-codes.page-settings.edit');
+        Route::put('/qr-codes/page-settings', [WebLinkController::class, 'update'])->name('qr-codes.page-settings.update');
+        Route::get('/qr-codes/{link}/download', [QrCodeController::class, 'download'])->name('qr-codes.download');
+        Route::get('/check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
+        Route::post('/check-ins/{member}', [CheckInController::class, 'store'])->name('check-ins.store');
+        Route::get('/branches/analysis', [BranchController::class, 'analysis'])->name('branches.analysis');
         Route::put('/current-branch', [CurrentBranchController::class, 'update'])->name('current-branch.update');
     });
 });

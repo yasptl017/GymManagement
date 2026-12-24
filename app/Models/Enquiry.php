@@ -37,7 +37,7 @@ class Enquiry extends Model
     /**
      * @var list<string>
      */
-    protected $hidden = ['aadhaar_number', 'pan_number'];
+    protected $hidden = ['aadhaar_number', 'pan_number', 'signature_path'];
 
     /**
      * Get the attributes that should be cast.
@@ -54,6 +54,7 @@ class Enquiry extends Model
             'aadhaar_number' => 'encrypted',
             'pan_number' => 'encrypted',
             'deactivated_at' => 'datetime',
+            'signed_at' => 'datetime',
         ];
     }
 

@@ -30,6 +30,13 @@
         </div>
     @endif
 
+    @if ($enquiry?->signature_path)
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+            <p class="text-slate-700">Signed the enrollment form{{ $enquiry->signed_at ? ' on '.$enquiry->signed_at->format('d M Y, h:i A') : '' }}.</p>
+            <a href="{{ route('gym.enquiries.signature', $enquiry) }}" target="_blank" rel="noopener" class="font-medium text-indigo-600 hover:text-indigo-500">View signature</a>
+        </div>
+    @endif
+
     <form method="POST" action="{{ $enquiry ? route('gym.enquiries.update', $enquiry) : route('gym.enquiries.store') }}" class="flex flex-col gap-6" autocomplete="off" novalidate>
         @csrf
         @if ($enquiry)

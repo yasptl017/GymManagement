@@ -190,11 +190,13 @@ class StaffAccess
             'transformations' => $this->has('transformations.enabled'),
             'membership-plans' => $action === 'export' ? $this->has('csv.membership_list_page') : ($verb === 'view' ? $this->has('membership_plans.add') || $this->has('membership_plans.edit') : $this->has('membership_plans.'.$verb)),
             'combo-offers' => $verb === 'view' ? $this->has('membership_plans.add') || $this->has('membership_plans.edit') : $this->has('membership_plans.'.$verb),
-            'subscriptions' => $this->has('subscriptions.billing'),
+            'subscriptions', 'billing' => $this->has('subscriptions.billing'),
             'coupons' => $this->has('coupons.enabled'),
             'notifications' => $this->has('broadcast.enabled'),
             'appointments' => $this->has('enquiries.'.$verb),
             'branches' => $this->has('fitness_center.view'),
+            'qr-codes' => $this->has('fitness_center.'.($action === 'update' ? 'edit' : 'view')),
+            'check-ins' => $this->has('members.view'),
             default => false,
         };
     }

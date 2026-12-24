@@ -32,7 +32,7 @@ test('the gym dashboard shows the gym, the branch switcher and every branch by d
         ->assertSee('Gym Admin')
         ->assertSee('Switch branch')
         ->assertSee('All branches')
-        ->assertSee('Branch overview')
+        ->assertSee('Present Checked In Clients Analysis')
         ->assertSee('Satellite Branch')
         ->assertSee('Vesu Branch');
 });
