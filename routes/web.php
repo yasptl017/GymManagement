@@ -5,6 +5,8 @@ use App\Http\Controllers\Admin\GymController as AdminGymController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Gym\AppointmentController;
 use App\Http\Controllers\Gym\AttendanceReportController;
+use App\Http\Controllers\Gym\AppSettingController;
+use App\Http\Controllers\Gym\AppContentController;
 use App\Http\Controllers\Gym\BiometricDeviceController;
 use App\Http\Controllers\Gym\BranchController;
 use App\Http\Controllers\Gym\CenterAnnouncementController;
@@ -67,6 +69,19 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('gym')->name('gym.')->middleware('gym.access')->group(function () {
+        Route::prefix('app-settings')->name('app-settings.')->group(function () {
+            Route::get('/settings/{page}', [AppSettingController::class, 'edit'])->name('settings.edit');
+            Route::put('/settings/{page}', [AppSettingController::class, 'update'])->name('settings.update');
+            Route::get('/settings/{page}/images/{field}', [AppSettingController::class, 'image'])->name('settings.image');
+            Route::get('/{kind}', [AppContentController::class, 'index'])->name('content.index');
+            Route::get('/{kind}/create', [AppContentController::class, 'create'])->name('content.create');
+            Route::post('/{kind}', [AppContentController::class, 'store'])->name('content.store');
+            Route::post('/{kind}/bulk', [AppContentController::class, 'bulk'])->name('content.bulk');
+            Route::get('/{kind}/{content}/edit', [AppContentController::class, 'edit'])->name('content.edit');
+            Route::put('/{kind}/{content}', [AppContentController::class, 'update'])->name('content.update');
+            Route::delete('/{kind}/{content}', [AppContentController::class, 'destroy'])->name('content.destroy');
+            Route::get('/{kind}/{content}/image', [AppContentController::class, 'image'])->name('content.image');
+        });
         Route::prefix('attendance-reports')->name('attendance-reports.')->group(function () {
             Route::get('/team', [AttendanceReportController::class, 'team'])->name('team');
             Route::get('/team/export', [AttendanceReportController::class, 'team'])->name('team-export');

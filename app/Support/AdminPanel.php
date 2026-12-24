@@ -134,6 +134,18 @@ class AdminPanel
                     ['label' => 'Client Attendance (Last 3 Days)', 'url' => route('gym.attendance-reports.clients', ['period' => '3']), 'active' => request()->routeIs('gym.attendance-reports.clients') && request('period') === '3'],
                     ['label' => 'Check-ins Leaderboard', 'url' => route('gym.attendance-reports.leaderboard'), 'active' => request()->routeIs('gym.attendance-reports.leaderboard')],
                 ]],
+                ['label' => 'App Settings', 'icon' => 'settings', 'children' => [
+                    ['label' => 'On/Off Permission', 'url' => route('gym.app-settings.settings.edit', 'permissions'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'permissions'],
+                    ['label' => 'Services List', 'url' => route('gym.app-settings.content.index', 'services'), 'active' => request()->routeIs('gym.app-settings.content.*') && request()->route('kind') === 'services'],
+                    ...collect(['gallery' => ['Gallery Image', 'Create Gallery', 'Gallery List'], 'actions' => ['Action Item', 'Create Action', 'Action List'], 'quick-actions' => ['Quick Action Item', 'Create Quick Action Item', 'Quick Action Item List'], 'banners' => ['Banner Image', 'Create Banner', 'Banner List']])->map(fn (array $labels, string $kind): array => [
+                        'label' => $labels[0], 'children' => [
+                            ['label' => $labels[1], 'url' => route('gym.app-settings.content.create', $kind), 'active' => request()->routeIs('gym.app-settings.content.create') && request()->route('kind') === $kind],
+                            ['label' => $labels[2], 'url' => route('gym.app-settings.content.index', $kind), 'active' => request()->routeIs('gym.app-settings.content.index', 'gym.app-settings.content.edit') && request()->route('kind') === $kind],
+                        ],
+                    ])->values()->all(),
+                    ['label' => 'Add Social Links & QR', 'url' => route('gym.app-settings.settings.edit', 'social'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'social'],
+                    ['label' => 'Measurement Settings', 'url' => route('gym.app-settings.settings.edit', 'measurements'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'measurements'],
+                ]],
                 ['label' => 'Classes', 'icon' => 'clock', 'children' => self::placeholders(['Timetable', 'Bookings'])],
                 ['label' => 'Payments', 'icon' => 'document', 'children' => self::placeholders(['Invoices', 'Payments', 'Expenses'])],
                 ['label' => 'Accounts', 'icon' => 'credit-card', 'children' => [

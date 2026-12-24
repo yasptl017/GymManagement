@@ -1,5 +1,6 @@
 import './transformations';
 import './fitness-center';
+import './app-settings';
 
 document.addEventListener('change', (event) => {
     if (event.target.matches('[data-attendance-report-type]')) {

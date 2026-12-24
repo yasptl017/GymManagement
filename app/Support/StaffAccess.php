@@ -73,6 +73,9 @@ class StaffAccess
         $parts = explode('.', $name);
         $module = $parts[1] ?? '';
         $action = end($parts);
+        if ($module === 'app-settings') {
+            return $this->has('app_settings.enabled');
+        }
         $verb = match ($action) {
             'create', 'store', 'quick-create', 'quick-store' => 'add',
             'edit', 'update', 'stage', 'transfer' => 'edit',

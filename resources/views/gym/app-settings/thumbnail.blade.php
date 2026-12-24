@@ -1,0 +1,1 @@
+@if($item->image_path)<img src="{{ route('gym.app-settings.content.image', [$kind, $item]) }}" alt="{{ $item->name }}" class="h-16 w-24 rounded-lg border border-slate-200 object-cover">@else<span class="text-slate-400">?</span>@endif
