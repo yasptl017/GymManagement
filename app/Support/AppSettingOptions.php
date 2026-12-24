@@ -23,6 +23,7 @@ class AppSettingOptions
             default => [],
         };
     }
+
     public const array PERMISSIONS = [
         'is_online_training' => [
             'label' => 'Enable Online Training Permission',
@@ -31,6 +32,7 @@ class AppSettingOptions
         'allow_workout' => [
             'label' => 'Enable Workout Analysis',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_allow_cardio' => [
             'label' => 'Enable Cardio Analysis',
@@ -39,30 +41,38 @@ class AppSettingOptions
         'volume' => [
             'label' => 'Enable Volume Graph',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_allow_PT' => [
             'label' => 'Enable Personal Training',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_QR_Tab_Allowed' => [
             'label' => 'Enable QR Code',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_Diet_PlanAllowed' => [
             'label' => 'Enable Diet Plan',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_woplan_allowed' => [
             'label' => 'Enable Workout Plan',
             'type' => 'boolean',
+            'default' => true,
         ],
         'can_view_parq_form' => [
-            'label' => 'Enable PAR-Q Form Includes clients medical condition which helps trainer to take into consideration during training',
+            'label' => 'Enable PAR-Q Form',
+            'hint' => 'Includes clients medical condition which helps trainer to take into consideration during training',
             'type' => 'boolean',
+            'default' => true,
         ],
         'allow_recipes' => [
             'label' => 'Enable Recipe',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_show_batchInfo' => [
             'label' => 'Enable Batch Information',
@@ -75,6 +85,7 @@ class AppSettingOptions
         'live_gym_traffic' => [
             'label' => 'Gym Live Traffic',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_diary' => [
             'label' => 'Show Diary',
@@ -87,10 +98,12 @@ class AppSettingOptions
         'trainer_prefix_name' => [
             'label' => 'Trainer Prefix Name',
             'type' => 'text',
+            'placeholder' => 'Trainer Prefix Like - TT',
         ],
         'customer_prefix_name' => [
             'label' => 'Customer Prefix Name',
             'type' => 'text',
+            'placeholder' => 'Customer Prefix Like - YDL',
         ],
         'fc_allow_freeze_memberships' => [
             'label' => 'Enable Freezing Of Memberships',
@@ -99,6 +112,7 @@ class AppSettingOptions
         'can_add_food' => [
             'label' => 'Allow clients to add their food in diet plan?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'prefered_food_type' => [
             'label' => 'Preferred Food Type',
@@ -108,18 +122,22 @@ class AppSettingOptions
                 'VEG' => 'Vegetarian',
                 'NON_VEG' => 'Non-Vegetarian',
             ],
+            'hint' => 'Note: Changing this preference only affects food listings and search results. Existing diet plans, including plans already assigned to clients, will remain unchanged.',
         ],
         'can_edit_meal' => [
             'label' => 'Allow clients to edit meals in diet plan?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_calories_breakdown' => [
             'label' => 'Show Calories breakdown/Info to clients in diet plan?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'can_book_appointment' => [
             'label' => 'show book Appoinment button in trainer Profile?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'can_trainer_call' => [
             'label' => 'show Call Button in trainer Profile?',
@@ -140,10 +158,12 @@ class AppSettingOptions
         'can_sign_up' => [
             'label' => 'Can Sign Up',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_browse_planoption' => [
             'label' => 'Show Browse Plan Option?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_slot_datewise_orderhistory' => [
             'label' => 'Show Slot DateWise Order History?',
@@ -156,6 +176,7 @@ class AppSettingOptions
         'show_subscription_price' => [
             'label' => 'Show Subscription Total Price?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'fc_allow_link_external_check_in' => [
             'label' => 'External Link Check In From Customer App',
@@ -176,22 +197,26 @@ class AppSettingOptions
         'whatsapp_link_url' => [
             'label' => 'Enter Your Referral Code URL',
             'type' => 'url',
+            'placeholder' => 'https://api.whatsapp ...',
         ],
         'allow_ecommerce' => [
             'label' => 'Allow Ecommerce in Customer App?',
             'type' => 'boolean',
         ],
         'navigate_to_services_page' => [
-            'label' => 'Open the Services Listing Page when the Book My Class button is clicked in the Customer App? Go to the Service Listing Page to manage and control services.',
+            'label' => 'Open the Services Listing Page when the Book My Class button is clicked in the Customer App?',
+            'hint' => 'Go to the Service Listing Page to manage and control services.',
             'type' => 'boolean',
         ],
         'is_signup_on_boarding_flow' => [
             'label' => 'Signup Onboarding Flow?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'allow_recipe' => [
             'label' => 'Show Recipes on Home Page?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_glucose_tracker_on' => [
             'label' => 'Glucose Tracker?',
@@ -200,6 +225,7 @@ class AppSettingOptions
         'allow_ydl_articles' => [
             'label' => 'Articles Section?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_class' => [
             'label' => 'Show Classes?',
@@ -208,6 +234,7 @@ class AppSettingOptions
         'is_habit_tracker_on' => [
             'label' => 'Habit Tracker?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_membership_plans' => [
             'label' => 'Show Membership Plans?',
@@ -232,6 +259,7 @@ class AppSettingOptions
         'can_set_goal' => [
             'label' => 'Can Set Goal?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_diet_pdf' => [
             'label' => 'Show Diet PDF in Customer App?',
@@ -254,12 +282,14 @@ class AppSettingOptions
             'type' => 'boolean',
         ],
         'show_other_home_page' => [
-            'label' => 'Enable Minimalistic HomePage UI It will show only banners, action item buttons, challenges and coupons feature',
+            'label' => 'Enable Minimalistic HomePage UI',
+            'hint' => 'It will show only banners, action item buttons, challenges and coupons feature',
             'type' => 'boolean',
         ],
         'can_see_payment_details' => [
             'label' => 'Can Client See Payment Details of Coach inside coach profile?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_subscription_payment_details' => [
             'label' => 'Can client see payment and subscription details of a particular subscription in My Subscriptions?',
@@ -272,13 +302,16 @@ class AppSettingOptions
         'show_membership_plans_prices' => [
             'label' => 'Show Membership Plan Prices to clients on App?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'show_subscription_plans_prices' => [
             'label' => 'Show Subscription price [amount paid] to clients in My Subscriptions section of app?',
             'type' => 'boolean',
+            'default' => true,
         ],
         'is_wellness_coach' => [
-            'label' => 'Is Wellness Coach? Recommended for wellness coaches only as this will disable the workout checkout flow on the app',
+            'label' => 'Is Wellness Coach?',
+            'hint' => 'Recommended for wellness coaches only as this will disable the workout checkout flow on the app',
             'type' => 'boolean',
         ],
         'custom_screen_banner_upload' => [
@@ -288,12 +321,28 @@ class AppSettingOptions
         'privacy_url' => [
             'label' => 'Privacy Policy URL',
             'type' => 'url',
+            'placeholder' => 'https://example.com/privacy-policy',
+            'group' => 'terms',
         ],
         'terms_url' => [
-            'label' => 'Terms And Conditions URL',
+            'label' => 'Terms & Conditions URL',
             'type' => 'url',
+            'placeholder' => 'https://example.com/terms-conditions',
+            'group' => 'terms',
+        ],
+        'terms_message' => [
+            'label' => 'Terms Message (HTML)',
+            'type' => 'textarea',
+            'group' => 'terms',
+            'hint' => 'Important: Do not enter the following illegal characters in the text box: < , > , & , " , \' , ₹ or any other currency symbol, emoji, or any other non-ASCII characters.',
         ],
     ];
+
+    /** The first measurement listed under Additional Details in the app; the order numbers restart from it. */
+    public const string ADDITIONAL_MEASUREMENTS_FROM = 'knees';
+
+    /** The first measurement that is switched off until the gym enables it; every later one is off as well. */
+    public const string MEASUREMENTS_OFF_FROM = 'trunk_fat';
 
     public const array MEASUREMENTS = [
         'height' => 'Height',
@@ -516,5 +565,4 @@ class AppSettingOptions
         'Custom Screen 9' => 'Custom Screen 9',
         'Custom Screen 10' => 'Custom Screen 10',
     ];
-
 }

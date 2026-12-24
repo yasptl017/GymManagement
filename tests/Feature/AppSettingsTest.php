@@ -1,4 +1,5 @@
 <?php
+
 use App\Models\AppContent;
 use App\Models\AppSetting;
 use App\Models\Branch;
@@ -8,6 +9,7 @@ use App\Support\BranchContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+
 uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->gym = Gym::factory()->create();
@@ -27,8 +29,22 @@ test('app setting pages render the reference controls', function (string $page, 
 })->with([['permissions', 'Operations'], ['social', 'Whatsapp Number'], ['measurements', 'Heart Rate']]);
 test('all app content lists and creation forms render', function (string $kind): void {
     $this->get(route('gym.app-settings.content.index', $kind))->assertOk();
-    $this->get(route('gym.app-settings.content.create', $kind))->assertOk();
-})->with(['services', 'gallery', 'actions', 'quick-actions', 'banners']);
+    $this->get(route('gym.app-settings.content.create', $kind))->assertOk()->assertSee('Save &amp; add another', false);
+})->with(['gallery', 'actions', 'quick-actions', 'banners']);
+test('permissions open on the reference defaults and save the terms message', function (): void {
+    $this->get(route('gym.app-settings.settings.edit', 'permissions'))->assertOk()
+        ->assertSee('name="allow_workout" value="1" checked', false)
+        ->assertSee('name="is_online_training" value="0" checked', false)
+        ->assertSee('Trainer Prefix Like - TT')
+        ->assertSee('Show Customized Terms And Conditions (Visible in Customer App)');
+    $this->put(route('gym.app-settings.settings.update', 'permissions'), ['branch_id' => $this->branch->id, 'terms_message' => 'Welcome to our gym app.', 'terms_url' => 'https://example.com/terms'])->assertSessionHasNoErrors()->assertRedirect();
+    expect(AppSetting::where('branch_id', $this->branch->id)->sole()->settings['permissions'])->toMatchArray(['terms_message' => 'Welcome to our gym app.', 'terms_url' => 'https://example.com/terms']);
+});
+test('save and add another returns to a blank creation form', function (): void {
+    $this->post(route('gym.app-settings.content.store', 'actions'), appActionPayload(['after_save' => 'add_another']))->assertRedirect(route('gym.app-settings.content.create', 'actions'));
+    $this->post(route('gym.app-settings.content.store', 'actions'), appActionPayload(['after_save' => 'close']))->assertRedirect(route('gym.app-settings.content.index', 'actions'));
+    expect(AppContent::count())->toBe(2);
+});
 test('permissions persist booleans and retain independent settings pages', function (): void {
     $this->put(route('gym.app-settings.settings.update', 'permissions'), ['branch_id' => $this->branch->id, 'can_sign_up' => 1, 'trainer_prefix_name' => 'Coach', 'prefered_food_type' => 'VEG', 'untrusted' => 'ignored'])
         ->assertSessionHasNoErrors()->assertRedirect();
@@ -98,12 +114,48 @@ test('banners save category audience and external link information', function ()
     $this->get(route('gym.app-settings.content.index', ['kind' => 'banners', 'category' => 'Sponsored']))->assertOk()->assertSee('Sponsored Banner');
     $this->get(route('gym.app-settings.content.index', ['kind' => 'banners', 'category' => 'Top Sponsored']))->assertOk()->assertDontSee('Sponsored Banner');
 });
-test('services persist custom names destinations and app visibility', function (): void {
-    $payload = ['branch_id' => $this->branch->id, 'name' => 'Weight Training', 'category' => 'weight_training', 'custom_name' => 'Strength Zone', 'destination' => 'CLASS_LISTING', 'is_active' => 1];
-    $this->post(route('gym.app-settings.content.store', 'services'), $payload)->assertSessionHasNoErrors()->assertRedirect();
+test('services list the fitness center categories in their order and cannot be created by hand', function (): void {
+    $this->branch->update(['profile' => ['categories' => ['Weight Training', 'Cardio', 'Zumba']]]);
+    $this->otherBranch->update(['profile' => ['categories' => ['Yoga']]]);
+    $this->get(route('gym.app-settings.content.index', ['kind' => 'services', 'branch_id' => $this->branch->id]))->assertOk()
+        ->assertSeeInOrder(['Weight Training', 'Cardio', 'Zumba'])->assertSee('3 services found')->assertDontSee('Yoga');
+    expect(AppContent::where('branch_id', $this->branch->id)->orderBy('ordering')->pluck('name')->all())->toBe(['Weight Training', 'Cardio', 'Zumba']);
+    $this->get(route('gym.app-settings.content.index', ['kind' => 'services', 'branch_id' => $this->branch->id]))->assertOk();
+    expect(AppContent::where('kind', 'services')->where('branch_id', $this->branch->id)->count())->toBe(3);
+    $this->get(route('gym.app-settings.content.create', 'services'))->assertNotFound();
+    $this->post(route('gym.app-settings.content.store', 'services'), ['branch_id' => $this->branch->id, 'name' => 'Boxing'])->assertNotFound();
+    $this->get(route('gym.app-settings.content.index', ['kind' => 'services', 'branch_id' => AppSetting::factory()->create()->branch_id]))->assertNotFound();
+});
+test('services persist custom names destinations order and app visibility', function (): void {
+    $this->branch->update(['profile' => ['categories' => ['Weight Training']]]);
+    $this->get(route('gym.app-settings.content.index', ['kind' => 'services', 'branch_id' => $this->branch->id]))->assertOk();
     $item = AppContent::sole();
+    $this->put(route('gym.app-settings.content.update', ['services', $item]), ['branch_id' => $this->otherBranch->id, 'name' => 'Renamed', 'custom_name' => 'Strength Zone', 'destination' => 'CLASS_LISTING', 'is_active' => 0, 'ordering' => 4])
+        ->assertSessionHasNoErrors()->assertRedirect(route('gym.app-settings.content.index', ['kind' => 'services', 'branch_id' => $this->branch->id]));
+    $item->refresh();
+    expect($item->only(['name', 'branch_id', 'is_active', 'ordering']))->toBe(['name' => 'Weight Training', 'branch_id' => $this->branch->id, 'is_active' => false, 'ordering' => 4]);
     expect($item->data)->toMatchArray(['custom_name' => 'Strength Zone', 'destination' => 'CLASS_LISTING']);
-    $this->get(route('gym.app-settings.content.index', ['kind' => 'services', 'search' => 'Strength']))->assertOk()->assertSee('Weight Training');
+    $this->get(route('gym.app-settings.content.index', ['kind' => 'services', 'branch_id' => $this->branch->id, 'search' => 'Strength']))->assertOk()->assertSee('Weight Training');
+    $this->post(route('gym.app-settings.content.bulk', 'services'), ['ids' => [$item->id], 'action' => 'activate'])->assertRedirect();
+    expect($item->fresh()->is_active)->toBeTrue();
+    $this->post(route('gym.app-settings.content.bulk', 'services'), ['ids' => [$item->id], 'action' => 'delete'])->assertSessionHasErrors('action');
+    $this->assertModelExists($item);
+});
+test('removing a service takes the category off the fitness center but keeps its last category', function (): void {
+    Storage::fake('local');
+    $this->branch->update(['profile' => ['tagline' => 'Train hard', 'categories' => ['Weight Training', 'Cardio']]]);
+    $this->get(route('gym.app-settings.content.index', ['kind' => 'services', 'branch_id' => $this->branch->id]))->assertOk();
+    $cardio = AppContent::where('name', 'Cardio')->sole();
+    $this->put(route('gym.app-settings.content.update', ['services', $cardio]), ['is_active' => 1, 'image' => UploadedFile::fake()->image('cardio.png')])->assertSessionHasNoErrors();
+    $banner = $cardio->fresh()->image_path;
+    $this->delete(route('gym.app-settings.content.destroy', ['services', $cardio]))->assertRedirect();
+    $this->assertModelMissing($cardio);
+    Storage::disk('local')->assertMissing($banner);
+    expect($this->branch->fresh()->profile)->toBe(['tagline' => 'Train hard', 'categories' => ['Weight Training']]);
+    $last = AppContent::where('name', 'Weight Training')->sole();
+    $this->delete(route('gym.app-settings.content.destroy', ['services', $last]))->assertSessionHasErrors('service');
+    $this->assertModelExists($last);
+    expect($this->branch->fresh()->profile['categories'])->toBe(['Weight Training']);
 });
 test('content lists and bulk actions respect branch scope and selected kind atomically', function (): void {
     $item = AppContent::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Allowed Item']);
@@ -132,7 +184,8 @@ test('staff require app settings permission and cannot access unassigned branche
     StaffAccessControl::factory()->for($this->gym)->create(['permissions' => ['receptionist' => ['app_settings.enabled']]]);
     $this->get(route('gym.app-settings.settings.edit', 'permissions'))->assertOk();
     $this->get(route('gym.app-settings.settings.edit', ['page' => 'permissions', 'branch_id' => $this->otherBranch->id]))->assertNotFound();
-    $this->putJson(route('gym.app-settings.settings.update', 'permissions'), ['branch_id' => $this->otherBranch->id, 'can_sign_up' => 1])->assertUnprocessable()->assertJsonValidationErrors('branch_id');
+    $this->putJson(route('gym.app-settings.settings.update', 'permissions'), ['branch_id' => $this->otherBranch->id, 'can_sign_up' => 1])->assertNotFound();
+    expect(AppSetting::count())->toBe(0);
     $item = AppContent::factory()->create(['branch_id' => $this->otherBranch->id]);
     $this->get(route('gym.app-settings.content.image', ['actions', $item]))->assertNotFound();
 });
