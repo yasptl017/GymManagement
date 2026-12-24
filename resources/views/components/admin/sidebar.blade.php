@@ -5,7 +5,7 @@
 
 <aside
     id="admin-sidebar"
-    class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-slate-200 bg-white transition-[width,translate] duration-200 ease-in-out sidebar-open:translate-x-0 lg:translate-x-0 lg:sidebar-collapsed:w-20"
+    class="fixed inset-y-0 left-0 z-40 flex w-80 -translate-x-full flex-col border-r border-slate-200 bg-white transition-[width,translate] duration-200 ease-in-out sidebar-open:translate-x-0 lg:translate-x-0 lg:sidebar-collapsed:w-20"
     aria-label="Sidebar"
 >
     {{-- Brand --}}

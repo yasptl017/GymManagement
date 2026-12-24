@@ -24,7 +24,7 @@
     <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
         <x-admin.sidebar :panel="$panelConfig" />
 
-        <div class="flex min-h-screen flex-col transition-[padding] duration-200 ease-in-out lg:pl-64 lg:sidebar-collapsed:pl-20">
+        <div class="flex min-h-screen flex-col transition-[padding] duration-200 ease-in-out lg:pl-80 lg:sidebar-collapsed:pl-20">
             <x-admin.topbar :panel="$panelConfig" />
 
             <main class="flex-1 px-4 py-6 sm:px-6 lg:py-8">
