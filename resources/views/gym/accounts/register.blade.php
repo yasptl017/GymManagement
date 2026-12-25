@@ -6,7 +6,7 @@
     $filters = $definition['filters'];
     $period = request('period', $definition['period'] ?? 'All_Data');
     $statusOptions = match ($register) {
-        'receipt-register', 'cash-register', 'receipt-register-log' => ['active' => 'Active', 'pending' => 'Pending', 'expired' => 'Expired'],
+        'receipt-register', 'advance-receipt-register', 'cash-register', 'receipt-register-log' => ['active' => 'Active', 'pending' => 'Pending', 'expired' => 'Expired'],
         'deleted-subscription-register' => [...Subscription::STATUSES, 'cancelled' => 'CANCELLED'],
         default => Subscription::STATUSES,
     };

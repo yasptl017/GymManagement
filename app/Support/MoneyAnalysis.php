@@ -249,7 +249,7 @@ class MoneyAnalysis
      *
      * @param  Collection<int, array<string, mixed>>  $subscriptions  Subscriptions invoiced that month.
      * @param  Collection<int, string>  $names
-     * @return list<array{name: string, type: string, target: float, achieved: float, percent: float, commission: float}>
+     * @return list<array{user_id: int, name: string, type: string, target: float, achieved: float, percent: float, commission: float}>
      */
     public function targets(int $year, int $month, Collection $subscriptions, Collection $names): array
     {
@@ -273,6 +273,7 @@ class MoneyAnalysis
                 $commission = (float) ($reached['commission'] ?? 0);
 
                 return [
+                    'user_id' => (int) $target->user_id,
                     'name' => $names->get($target->user_id) ?? 'Former staff',
                     'type' => StaffOptions::TARGET_TYPES[$target->target_type] ?? $target->target_type,
                     'target' => round($goal, 2),
@@ -415,6 +416,65 @@ class MoneyAnalysis
             'trainers' => $byRole($salaries->where('trainer', true), TrainerOptions::for('employee_type')),
             'vendors' => $rows->where('salary', false)->groupBy(fn (array $row): string => $row['vendor'] ?? 'Non Register Vendor')
                 ->map(fn (Collection $group): float => round($group->sum('amount'), 2))->sortKeys()->all(),
+        ];
+    }
+
+    /**
+     * Expected money for this month and the months after it: memberships ending that month (renewals at
+     * the same price) and balances falling due that month. Overdue balances count in this month.
+     *
+     * @param  array<string, string>  $categories  Service key => label, for the category breakdown.
+     * @return array{balance: float, months: array<string, array{renewal: float, renewal_count: int, balance: float, balance_count: int, expected: float, categories: array<string, array{float, int}>}>}
+     */
+    public function forecast(int $months, ?string $category, ?string $clientRep, array $categories): array
+    {
+        $start = today()->startOfMonth();
+        $end = $start->copy()->addMonthsNoOverflow($months)->endOfMonth();
+        $planCategories = MembershipPlan::query()->where('gym_id', $this->gymId)->pluck('categories', 'id')
+            ->map(fn (mixed $value): array => is_array($value) ? $value : (json_decode((string) $value, true) ?: []));
+        $rows = Subscription::query()
+            ->join('enquiries', 'enquiries.id', '=', 'subscriptions.enquiry_id')
+            ->whereIn('subscriptions.branch_id', $this->branchIds)
+            ->whereNull('subscriptions.archived_at')->whereNull('subscriptions.cancelled_at')
+            ->tap(fn (Builder $query) => $this->staffFilters($query, ['client_rep' => $clientRep]))
+            ->toBase()
+            ->get(['subscriptions.membership_plan_id', 'subscriptions.end_date', 'subscriptions.renewed_at', 'subscriptions.total_price', 'subscriptions.paid_amount', 'subscriptions.written_off', 'subscriptions.account_data'])
+            ->map(function (object $row) use ($planCategories, $start): array {
+                $data = is_string($row->account_data) ? (json_decode($row->account_data, true) ?: []) : [];
+                $due = isset($data['balance_due_date']) ? Carbon::parse($data['balance_due_date']) : $start;
+
+                return [
+                    'categories' => $planCategories->get($row->membership_plan_id, []),
+                    'renews_in' => $row->renewed_at === null ? Carbon::parse($row->end_date)->format('Y-m') : null,
+                    'total' => (float) $row->total_price,
+                    'balance' => max(0, (float) $row->total_price - (float) $row->paid_amount - (float) $row->written_off),
+                    'due_in' => ($due->lt($start) ? $start : $due)->format('Y-m'),
+                ];
+            })
+            ->when($category, fn (Collection $rows, string $category) => $rows->filter(fn (array $row): bool => in_array($category, $row['categories'], true)));
+
+        $owing = $rows->where('balance', '>', 0);
+
+        return [
+            'balance' => round($owing->sum('balance'), 2),
+            'months' => collect(range(0, $months))->mapWithKeys(function (int $offset) use ($start, $rows, $owing, $categories): array {
+                $month = $start->copy()->addMonthsNoOverflow($offset);
+                $renewing = $rows->where('renews_in', $month->format('Y-m'));
+                $due = $owing->where('due_in', $month->format('Y-m'));
+
+                return [$month->format('M Y') => [
+                    'renewal' => round($renewing->sum('total'), 2),
+                    'renewal_count' => $renewing->count(),
+                    'balance' => round($due->sum('balance'), 2),
+                    'balance_count' => $due->count(),
+                    'expected' => round($renewing->sum('total') + $due->sum('balance'), 2),
+                    'categories' => collect($categories)->mapWithKeys(function (string $label, string $key) use ($renewing): array {
+                        $mine = $renewing->filter(fn (array $row): bool => in_array($key, $row['categories'], true));
+
+                        return [$label => [round($mine->sum('total'), 2), $mine->count()]];
+                    })->all(),
+                ]];
+            })->all(),
         ];
     }
 

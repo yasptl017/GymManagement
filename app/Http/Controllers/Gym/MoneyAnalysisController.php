@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Gym;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Batch;
 use App\Models\MembershipPlan;
+use App\Models\User;
 use App\Support\AccountOptions;
 use App\Support\AnalysisOptions;
 use App\Support\BranchContext;
@@ -126,6 +128,93 @@ class MoneyAnalysisController extends Controller
      */
     public function billing(Request $request, BranchContext $branchContext): View
     {
+        return view('gym.analysis.billing', $this->billingData($request, $branchContext));
+    }
+
+    /**
+     * Bills of a date range by bill rep and client rep, with each bill rep's highest target for the month.
+     */
+    public function salesLeaderboard(Request $request, BranchContext $branchContext): View
+    {
+        $data = $this->billingData($request, $branchContext);
+        $targets = collect($data['targets'])->groupBy('user_id')->map(fn (Collection $rows): float => (float) $rows->max('target'));
+        $names = $this->money($branchContext)->staffNames();
+        $leaders = $data['receipts']->groupBy(fn (array $row): string => (string) ($row['bill_rep_id'] ?? ''))
+            ->mapWithKeys(function (Collection $rows, string $userId) use ($targets, $names): array {
+                $collected = round($rows->sum('amount'), 2);
+                $target = $userId === '' ? 0.0 : (float) $targets->get((int) $userId, 0);
+                $split = MoneyAnalysis::byStaff($rows, 'bill_rep_id', 'amount', $names);
+
+                return [($userId === '' ? 'Not Assigned' : ($names->get((int) $userId) ?? 'Former staff')) => [
+                    ...collect(reset($split))->except('total')->all(),
+                    'target' => $target,
+                    'collected' => $collected,
+                    'percent' => $target > 0 ? round($collected / $target * 100, 1).'%' : 'NA',
+                ]];
+            })->sortByDesc('collected')->all();
+
+        return view('gym.analysis.sales-leaderboard', [...$data, 'leaders' => $leaders]);
+    }
+
+    /**
+     * Each trainer's (or staff member's) collections in a month as bill rep, with their targets.
+     */
+    public function leaderboard(Request $request, BranchContext $branchContext): View
+    {
+        $money = $this->money($branchContext);
+        $filters = $request->validate([
+            'type' => ['nullable', Rule::in(['trainer', 'staff'])],
+            'month' => ['nullable', 'integer', 'between:1,12'],
+        ]);
+        $type = $filters['type'] ?? 'trainer';
+        $year = AnalysisOptions::year($request);
+        $month = (int) ($filters['month'] ?? now()->month);
+        $from = Carbon::create($year, $month)->startOfMonth();
+        $to = $from->copy()->endOfMonth();
+        $people = ($type === 'trainer' ? $branchContext->trainers() : $branchContext->employees()->reject(fn (User $user): bool => $user->hasRole(UserRole::Trainer)))
+            ->pluck('name', 'id');
+        $receipts = $money->receipts($from, $to)->filter(fn (array $row): bool => $people->has($row['bill_rep_id']));
+        $names = $money->staffNames();
+
+        return view('gym.analysis.leaderboard', [
+            'type' => $type,
+            'year' => $year,
+            'month' => $month,
+            'from' => $from,
+            'to' => $to,
+            'leaders' => collect(MoneyAnalysis::byStaff($receipts, 'bill_rep_id', 'amount', $names))->sortByDesc('total')->all(),
+            'billRepIds' => $receipts->pluck('bill_rep_id', 'bill_rep_id')->mapWithKeys(fn (int $id): array => [$names->get($id) ?? 'Former staff' => $id])->all(),
+            'targets' => collect($money->targets($year, $month, $money->subscriptions($from, $to), $names))->filter(fn (array $row): bool => $people->has($row['user_id']))->values()->all(),
+            'selectedBranch' => $branchContext->selected(),
+        ]);
+    }
+
+    /**
+     * Money expected this month and the next twelve: renewals and balances falling due.
+     */
+    public function revenueForecast(Request $request, BranchContext $branchContext): View
+    {
+        $money = $this->money($branchContext);
+        $categories = MembershipPlanOptions::categories();
+        $filters = $request->validate([
+            'category' => ['nullable', Rule::in(array_keys($categories))],
+            'client_rep' => ['nullable', Rule::in(['none', ...$branchContext->employees()->pluck('id')->map(fn (int $id): string => (string) $id)->all()])],
+        ]);
+
+        return view('gym.analysis.revenue-forecast', [
+            'forecast' => $money->forecast(12, $filters['category'] ?? null, $filters['client_rep'] ?? null, $categories),
+            'categories' => $categories,
+            'filters' => $filters,
+            'employees' => $branchContext->employees(),
+            'selectedBranch' => $branchContext->selected(),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function billingData(Request $request, BranchContext $branchContext): array
+    {
         $gym = $branchContext->gymOrFail();
         $money = $this->money($branchContext);
         $plans = MembershipPlan::query()->where('gym_id', $gym->id)->orderBy('name')->pluck('name', 'id');
@@ -176,7 +265,8 @@ class MoneyAnalysisController extends Controller
             ->values();
         $billed = $subscriptions->where('cancelled', false);
 
-        return view('gym.analysis.billing', [
+        return [
+            'receipts' => $receipts,
             'totals' => [
                 'Total Bill' => round($billed->sum('total'), 2),
                 'Total Paid' => round($receipts->sum('amount'), 2),
@@ -198,7 +288,7 @@ class MoneyAnalysisController extends Controller
             'batches' => $batches,
             'employees' => $branchContext->employees(),
             'selectedBranch' => $branchContext->selected(),
-        ]);
+        ];
     }
 
     /**

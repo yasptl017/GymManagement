@@ -161,6 +161,13 @@ test('account screens require authentication', function (): void {
     auth()->logout();
     $this->get(route('gym.accounts.registers.index', 'receipt-register'))->assertRedirect(route('login'));
 });
+test('the advance receipt register lists only receipts paid before the plan starts', function (): void {
+    $future = Subscription::factory()->create(['branch_id' => $this->branch->id, 'enquiry_id' => $this->member->id, 'start_date' => '2027-01-01', 'end_date' => '2027-01-31']);
+    $this->subscription->update(['start_date' => '2026-12-01', 'end_date' => '2026-12-31']);
+    AccountReceipt::factory()->create(['subscription_id' => $future->id, 'amount' => 777, 'paid_on' => '2026-12-20']);
+    AccountReceipt::factory()->create(['subscription_id' => $this->subscription->id, 'amount' => 125, 'paid_on' => '2026-12-20']);
+    $this->get(route('gym.accounts.registers.index', 'advance-receipt-register'))->assertOk()->assertSee('Advance Receipt Register Listing')->assertSee('777.00')->assertDontSee('125.00');
+});
 test('receipt registers open on this month and preset periods narrow the dates', function (): void {
     AccountReceipt::factory()->create(['subscription_id' => $this->subscription->id, 'amount' => 125, 'paid_on' => '2026-12-20']);
     AccountReceipt::factory()->create(['subscription_id' => $this->subscription->id, 'amount' => 345, 'paid_on' => '2026-11-10']);

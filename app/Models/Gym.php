@@ -87,4 +87,12 @@ class Gym extends Model
     {
         return $this->hasMany(ComboOffer::class);
     }
+
+    /**
+     * @return HasMany<MessageLog, $this>
+     */
+    public function messageLogs(): HasMany
+    {
+        return $this->hasMany(MessageLog::class);
+    }
 }

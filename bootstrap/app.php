@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureGymAccess;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'gym.access' => \App\Http\Middleware\EnsureGymAccess::class,
+            'gym.access' => EnsureGymAccess::class,
             'role' => EnsureUserHasRole::class,
         ]);
 
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['access_token', 'vendor_auth_api_key', 'smtp_password']);
+        $exceptions->dontFlash(['access_token', 'vendor_auth_api_key', 'smtp_password', 'auth_key', 'token', 'app_secret']);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

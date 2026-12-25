@@ -75,12 +75,13 @@ test('every analysis page opens and is in the sidebar', function (string $page, 
 
 test('the sidebar analysis group keeps the old menu order', function () {
     $this->actingAs($this->owner);
-    $group = collect(AdminPanel::Gym->config()['navigation'])->firstWhere('label', 'Analysis');
+    $group = collect(AdminPanel::config(AdminPanel::Gym)['navigation'])->firstWhere('label', 'Analysis');
 
     expect(array_column($group['children'], 'label'))->toBe([
         'Traffic Analysis', 'Members Analysis', 'Enquiry FollowUp Stage Analysis', 'Collection Analysis', 'Subscriptions Analysis',
         'Follow up Analysis', 'Conversion Analysis', 'Enquiry Analysis', 'Enquiry Conversion Report', 'Expense Analysis',
-        'Profit & Loss Analysis', 'Billing Analysis', 'Daily Collection Analysis', 'PT Analysis', 'Weight Loss Analysis',
+        'Profit & Loss Analysis', 'Billing Analysis', 'Sales Leaderboard', 'Daily Collection Analysis', 'PT Analysis', 'Leaderboard',
+        'Revenue Forecast', 'Weight Loss Analysis',
         'Lead Source Analysis', 'Branch Analysis', 'Collection Report',
     ]);
 });
@@ -179,6 +180,68 @@ test('billing analysis totals bills, cancellations and staff targets', function 
 
     $this->get(route('gym.analysis.billing', ['bill_status' => 'cancel']))
         ->assertViewHas('totals', fn (array $totals): bool => $totals['Total Bill'] === 0.0 && $totals['Total Cancel'] === 1500.0);
+});
+
+test('the sales leaderboard ranks bill reps by collection against their highest target', function () {
+    $client = analysisClient($this->branch, ['client_rep_id' => $this->rep->id]);
+    $bill = analysisSubscription($client, $this->ptPlan, '2026-12-02', '2027-01-01', ['created_by' => $this->rep->id, 'total_price' => 6000, 'paid_amount' => 3000]);
+    AccountReceipt::factory()->for($bill)->create(['paid_on' => '2026-12-02', 'amount' => 3000]);
+    StaffTarget::factory()->create(['branch_id' => $this->branch->id, 'user_id' => $this->rep->id, 'year' => 2026, 'month' => 12, 'target_type' => 'BT', 'levels' => [['target' => '10000', 'commission' => '0']]]);
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.analysis.sales-leaderboard'))
+        ->assertOk()
+        ->assertViewHas('leaders', fn (array $leaders): bool => $leaders[$this->rep->name] === [
+            'pt_renewal' => 0.0, 'pt_new' => 3000.0, 'gym_renewal' => 0.0, 'gym_new' => 0.0, 'target' => 10000.0, 'collected' => 3000.0, 'percent' => '30%',
+        ])
+        ->assertViewHas('clientReps', fn (array $rows): bool => $rows[$this->rep->name]['pt_new'] === 6000.0);
+});
+
+test('the leaderboard splits trainers from staff for the chosen month', function () {
+    $trainer = User::factory()->role(UserRole::Trainer)->create(['gym_id' => $this->gym->id, 'name' => 'Coach Ravi']);
+    TrainerProfile::factory()->for($trainer)->create(['branch_id' => $this->branch->id]);
+    $client = analysisClient($this->branch);
+    $byTrainer = analysisSubscription($client, $this->gymPlan, '2026-11-05', '2026-12-04', ['created_by' => $trainer->id]);
+    $byStaff = analysisSubscription($client, $this->gymPlan, '2026-11-06', '2026-12-05', ['created_by' => $this->rep->id]);
+    AccountReceipt::factory()->for($byTrainer)->create(['paid_on' => '2026-11-05', 'amount' => 1200]);
+    AccountReceipt::factory()->for($byStaff)->create(['paid_on' => '2026-11-06', 'amount' => 800]);
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.analysis.leaderboard', ['month' => 11, 'year' => 2026]))
+        ->assertOk()
+        ->assertViewHas('leaders', fn (array $leaders): bool => array_keys($leaders) === ['Coach Ravi'] && $leaders['Coach Ravi']['total'] === 1200.0)
+        ->assertSee(route('gym.analysis.billing', ['bill_rep' => $trainer->id, 'from' => '2026-11-01', 'to' => '2026-11-30']));
+
+    $this->get(route('gym.analysis.leaderboard', ['type' => 'staff', 'month' => 11, 'year' => 2026]))
+        ->assertViewHas('leaders', fn (array $leaders): bool => array_keys($leaders) === [$this->rep->name]);
+    $this->get(route('gym.analysis.leaderboard'))->assertViewHas('leaders', []);
+});
+
+test('the revenue forecast expects renewals and balances by month', function () {
+    $client = analysisClient($this->branch, ['client_rep_id' => $this->rep->id]);
+    analysisSubscription($client, $this->gymPlan, '2026-12-01', '2027-01-15', ['total_price' => 3000, 'paid_amount' => 1000, 'account_data' => ['balance_due_date' => '2027-02-10']]);
+    analysisSubscription($client, $this->ptPlan, '2026-11-01', '2026-12-28', ['total_price' => 6000, 'paid_amount' => 5500]);
+    analysisSubscription($client, $this->gymPlan, '2026-10-01', '2026-12-20', ['renewed_at' => '2026-12-01']);
+    analysisSubscription($client, $this->gymPlan, '2026-10-01', '2027-03-20', ['cancelled_at' => '2026-10-02']);
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.analysis.revenue-forecast'))
+        ->assertOk()
+        ->assertViewHas('forecast', function (array $forecast): bool {
+            expect($forecast['balance'])->toBe(2500.0)
+                ->and($forecast['months'])->toHaveCount(13)
+                ->and($forecast['months']['Dec 2026'])->toMatchArray(['renewal' => 6000.0, 'renewal_count' => 1, 'balance' => 500.0, 'balance_count' => 1, 'expected' => 6500.0])
+                ->and($forecast['months']['Jan 2027'])->toMatchArray(['renewal' => 3000.0, 'balance' => 0.0])
+                ->and($forecast['months']['Feb 2027'])->toMatchArray(['renewal' => 0.0, 'balance' => 2000.0])
+                ->and($forecast['months']['Dec 2026']['categories']['Personal Training / Nutrition'] ?? $forecast['months']['Dec 2026']['categories'])->not->toBeEmpty();
+
+            return true;
+        });
+
+    $this->get(route('gym.analysis.revenue-forecast', ['category' => 'personal_training']))
+        ->assertViewHas('forecast', fn (array $forecast): bool => $forecast['months']['Jan 2027']['renewal'] === 0.0 && $forecast['months']['Dec 2026']['renewal'] === 6000.0);
+    $this->get(route('gym.analysis.revenue-forecast', ['client_rep' => 'none']))
+        ->assertViewHas('forecast', fn (array $forecast): bool => $forecast['balance'] === 0.0);
 });
 
 test('daily collection analysis shows each day of the month and exports it', function () {

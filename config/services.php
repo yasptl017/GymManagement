@@ -33,6 +33,21 @@ return [
         'default_country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '91'),
     ],
 
+    'msg91' => [
+        'base_url' => env('MSG91_BASE_URL', 'https://control.msg91.com'),
+        'balance_route' => env('MSG91_BALANCE_ROUTE', '4'),
+    ],
+
+    'ultramsg' => [
+        'base_url' => env('ULTRAMSG_BASE_URL', 'https://api.ultramsg.com'),
+    ],
+
+    'facebook' => [
+        'graph_url' => env('FACEBOOK_GRAPH_URL', 'https://graph.facebook.com'),
+        'dialog_url' => env('FACEBOOK_DIALOG_URL', 'https://www.facebook.com'),
+        'version' => env('FACEBOOK_GRAPH_VERSION', 'v21.0'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

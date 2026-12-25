@@ -1,12 +1,17 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\ExerciseController as AdminExerciseController;
+use App\Http\Controllers\Admin\FacebookAppController as AdminFacebookAppController;
+use App\Http\Controllers\Admin\FaqController as AdminFaqController;
 use App\Http\Controllers\Admin\GymController as AdminGymController;
+use App\Http\Controllers\Admin\TutorialVideoController as AdminTutorialVideoController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Gym\AccountExpenseController;
 use App\Http\Controllers\Gym\AccountPayrollController;
 use App\Http\Controllers\Gym\AccountRegisterController;
 use App\Http\Controllers\Gym\AccountVendorController;
+use App\Http\Controllers\Gym\AdsConnectController;
 use App\Http\Controllers\Gym\AppContentController;
 use App\Http\Controllers\Gym\AppointmentController;
 use App\Http\Controllers\Gym\AppSettingController;
@@ -14,6 +19,7 @@ use App\Http\Controllers\Gym\AttendanceReportController;
 use App\Http\Controllers\Gym\BatchController;
 use App\Http\Controllers\Gym\BiometricDeviceController;
 use App\Http\Controllers\Gym\BranchController;
+use App\Http\Controllers\Gym\CatalogController;
 use App\Http\Controllers\Gym\CenterAnnouncementController;
 use App\Http\Controllers\Gym\CenterFeedbackController;
 use App\Http\Controllers\Gym\CheckInController;
@@ -42,6 +48,7 @@ use App\Http\Controllers\Gym\FollowUpBulkDeleteController;
 use App\Http\Controllers\Gym\FollowUpController;
 use App\Http\Controllers\Gym\FollowUpExportController;
 use App\Http\Controllers\Gym\FollowUpTransferController;
+use App\Http\Controllers\Gym\HelpController;
 use App\Http\Controllers\Gym\LookupController;
 use App\Http\Controllers\Gym\MemberBirthdayController;
 use App\Http\Controllers\Gym\MemberController;
@@ -54,6 +61,7 @@ use App\Http\Controllers\Gym\ProgramController;
 use App\Http\Controllers\Gym\QrCodeController;
 use App\Http\Controllers\Gym\QuickBillingController;
 use App\Http\Controllers\Gym\SalesAnalysisController;
+use App\Http\Controllers\Gym\SmsController;
 use App\Http\Controllers\Gym\StaffAccessControlController;
 use App\Http\Controllers\Gym\StaffAttendanceController;
 use App\Http\Controllers\Gym\StaffBulkActionController;
@@ -66,6 +74,7 @@ use App\Http\Controllers\Gym\TrainerController;
 use App\Http\Controllers\Gym\TrainerLeaveRequestController;
 use App\Http\Controllers\Gym\WebLinkController;
 use App\Http\Controllers\Gym\WhatsappApiController;
+use App\Http\Controllers\Gym\WhatsappGatewayController;
 use App\Http\Controllers\Gym\WhatsappSettingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Site\CheckInController as SiteCheckInController;
@@ -107,6 +116,12 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin')->name('admin.')->middleware('role:super_admin')->group(function () {
         Route::get('/', AdminDashboardController::class)->name('dashboard');
         Route::get('/gyms', [AdminGymController::class, 'index'])->name('gyms.index');
+        Route::resource('tutorials', AdminTutorialVideoController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::resource('faqs', AdminFaqController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/facebook-app', [AdminFacebookAppController::class, 'edit'])->name('facebook-app.edit');
+        Route::put('/facebook-app', [AdminFacebookAppController::class, 'update'])->name('facebook-app.update');
+        Route::resource('exercises', AdminExerciseController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/exercises/{exercise}/image', [AdminExerciseController::class, 'image'])->name('exercises.image');
     });
 
     Route::prefix('gym')->name('gym.')->middleware('gym.access')->group(function () {
@@ -304,6 +319,55 @@ Route::middleware('auth')->group(function () {
         Route::get('/check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
         Route::post('/check-ins/{member}', [CheckInController::class, 'store'])->name('check-ins.store');
         Route::get('/branches/analysis', [BranchController::class, 'analysis'])->name('branches.analysis');
+        Route::prefix('sms')->name('sms.')->group(function (): void {
+            Route::get('/balance', [SmsController::class, 'balance'])->name('balance');
+            Route::get('/settings', [SmsController::class, 'settings'])->name('settings');
+            Route::put('/settings', [SmsController::class, 'updateSettings'])->name('settings.update');
+            Route::post('/test', [SmsController::class, 'test'])->name('test');
+            Route::get('/bulk', [SmsController::class, 'bulk'])->name('bulk');
+            Route::post('/bulk', [SmsController::class, 'sendBulk'])->name('bulk.send');
+            Route::get('/history', [SmsController::class, 'history'])->name('history');
+            Route::get('/campaigns', [SmsController::class, 'campaigns'])->name('campaigns');
+            Route::post('/resend', [SmsController::class, 'resend'])->name('resend');
+            Route::get('/help', [SmsController::class, 'help'])->name('help');
+        });
+        Route::prefix('whatsapp-gateway')->name('whatsapp-gateway.')->group(function (): void {
+            Route::get('/', [WhatsappGatewayController::class, 'manager'])->name('manager');
+            Route::put('/', [WhatsappGatewayController::class, 'saveCredentials'])->name('credentials');
+            Route::get('/qr', [WhatsappGatewayController::class, 'qr'])->name('qr');
+            Route::post('/logout', [WhatsappGatewayController::class, 'logout'])->name('logout');
+            Route::post('/test', [WhatsappGatewayController::class, 'test'])->name('test');
+            Route::get('/settings', [WhatsappGatewayController::class, 'settings'])->name('settings');
+            Route::put('/settings', [WhatsappGatewayController::class, 'updateSettings'])->name('settings.update');
+            Route::get('/bulk', [WhatsappGatewayController::class, 'bulk'])->name('bulk');
+            Route::post('/bulk', [WhatsappGatewayController::class, 'sendBulk'])->name('bulk.send');
+            Route::get('/history', [WhatsappGatewayController::class, 'history'])->name('history');
+            Route::post('/resend', [WhatsappGatewayController::class, 'resend'])->name('resend');
+        });
+        Route::prefix('ads-connect')->name('ads-connect.')->group(function (): void {
+            Route::get('/', [AdsConnectController::class, 'index'])->name('index');
+            Route::get('/connect', [AdsConnectController::class, 'connect'])->name('connect');
+            Route::get('/callback', [AdsConnectController::class, 'callback'])->name('callback');
+            Route::post('/pages/{page}/subscribe', [AdsConnectController::class, 'subscribe'])->where('page', '[0-9]+')->name('subscribe');
+            Route::delete('/', [AdsConnectController::class, 'disconnect'])->name('disconnect');
+        });
+        Route::prefix('catalog')->name('catalog.')->group(function (): void {
+            Route::get('/{kind}', [CatalogController::class, 'index'])->name('index');
+            Route::get('/{kind}/create', [CatalogController::class, 'create'])->name('create');
+            Route::post('/{kind}', [CatalogController::class, 'store'])->name('store');
+            Route::post('/{kind}/bulk', [CatalogController::class, 'bulk'])->name('bulk');
+            Route::post('/{kind}/import', [CatalogController::class, 'import'])->name('import');
+            Route::get('/{kind}/{item}/edit', [CatalogController::class, 'edit'])->name('edit');
+            Route::put('/{kind}/{item}', [CatalogController::class, 'update'])->name('update');
+            Route::delete('/{kind}/{item}', [CatalogController::class, 'destroy'])->name('destroy');
+            Route::get('/{kind}/{item}/image', [CatalogController::class, 'image'])->name('image');
+            Route::get('/{kind}/{item}/print', [CatalogController::class, 'print'])->name('print');
+        });
+        Route::prefix('help')->name('help.')->group(function (): void {
+            Route::get('/tutorials', [HelpController::class, 'tutorials'])->name('tutorials');
+            Route::get('/faqs', [HelpController::class, 'allFaqs'])->name('faqs.all');
+            Route::get('/faqs/{product}', [HelpController::class, 'faqs'])->name('faqs');
+        });
         Route::prefix('analysis')->name('analysis.')->group(function (): void {
             Route::get('/traffic', [ClientAnalysisController::class, 'traffic'])->name('traffic');
             Route::get('/members', [ClientAnalysisController::class, 'members'])->name('members');
@@ -316,7 +380,10 @@ Route::middleware('auth')->group(function () {
             Route::get('/expenses', [MoneyAnalysisController::class, 'expenses'])->name('expenses');
             Route::get('/profit-loss', [MoneyAnalysisController::class, 'profitLoss'])->name('profit-loss');
             Route::get('/billing', [MoneyAnalysisController::class, 'billing'])->name('billing');
+            Route::get('/sales-leaderboard', [MoneyAnalysisController::class, 'salesLeaderboard'])->name('sales-leaderboard');
             Route::get('/daily-collection', [MoneyAnalysisController::class, 'dailyCollection'])->name('daily-collection');
+            Route::get('/leaderboard', [MoneyAnalysisController::class, 'leaderboard'])->name('leaderboard');
+            Route::get('/revenue-forecast', [MoneyAnalysisController::class, 'revenueForecast'])->name('revenue-forecast');
             Route::get('/pt', [ClientAnalysisController::class, 'pt'])->name('pt');
             Route::get('/weight-loss', [ClientAnalysisController::class, 'weightLoss'])->name('weight-loss');
             Route::post('/weight-loss/measurements', [ClientAnalysisController::class, 'storeMeasurement'])->name('weight-loss.store');

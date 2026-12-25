@@ -115,6 +115,9 @@ class StaffAccess
 
             return $allowed && (! $this->request->boolean('export') || ($csv !== null && $this->has('csv.'.$csv)));
         }
+        if ($module === 'catalog') {
+            return $this->menuAllowed(CatalogOptions::KINDS[$parameters['kind'] ?? '']['title'] ?? '');
+        }
         if ($module === 'app-settings') {
             return $this->has('app_settings.enabled');
         }
@@ -202,11 +205,12 @@ class StaffAccess
             'combo-offers' => $verb === 'view' ? $this->has('membership_plans.add') || $this->has('membership_plans.edit') : $this->has('membership_plans.'.$verb),
             'subscriptions', 'billing' => $this->has('subscriptions.billing'),
             'coupons' => $this->has('coupons.enabled'),
-            'notifications' => $this->has('broadcast.enabled'),
+            'notifications', 'sms', 'whatsapp-gateway', 'ads-connect' => $this->has('broadcast.enabled'),
             'appointments' => $this->has('enquiries.'.$verb),
             'branches' => $this->has('fitness_center.view'),
             'qr-codes' => $this->has('fitness_center.'.($action === 'update' ? 'edit' : 'view')),
             'check-ins' => $this->has('members.view'),
+            'help' => true,
             default => false,
         };
     }

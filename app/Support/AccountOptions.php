@@ -44,6 +44,16 @@ class AccountOptions
             'balance' => true,
             'columns' => ['Invoice No..', 'Receipt No.', 'Receipt Date', 'Customer Id.', 'Customer Name', 'Receipt added by', 'Plan Name', 'Start Date', 'End Date', 'Mode', 'Total Bill Amount', 'Receipt Paid Amount', 'Total Balance Amount', 'Action'],
         ],
+        'advance-receipt-register' => [
+            'title' => 'Advance Receipt Register',
+            'heading' => 'Advance Receipt Register Listing',
+            'search' => 'Search By Name or Phone or Invoice Number or Email',
+            'filters' => ['period', 'plan_id', 'service', 'created_by'],
+            'csv' => true,
+            'period' => 'This_Month',
+            'balance' => true,
+            'columns' => ['Receipt No.', 'Receipt Date', 'Invoice No.', 'Customer Name', 'Receipt added by', 'Plan Name', 'Start Date', 'End Date', 'Mode', 'Total Bill Amount', 'Receipt Paid Amount', 'Total Balance Amount', 'Action'],
+        ],
         'subscriptions-register' => [
             'title' => 'Subscriptions Register',
             'heading' => 'Subscription Register Listing',

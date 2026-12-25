@@ -92,13 +92,16 @@ class AccountRegisters
     public function query(string $register): Builder
     {
         abort_unless(isset(AccountOptions::REGISTERS[$register]), 404);
-        $subs = $this->subscriptions(! in_array($register, ['receipt-register', 'cash-register', 'tax-register', 'write-off-register', 'receipt-register-log'], true));
+        $subs = $this->subscriptions(! in_array($register, ['receipt-register', 'advance-receipt-register', 'cash-register', 'tax-register', 'write-off-register', 'receipt-register-log'], true));
         $date = 'invoice_date';
-        if (in_array($register, ['receipt-register', 'cash-register', 'tax-register', 'write-off-register'], true)) {
+        if (in_array($register, ['receipt-register', 'advance-receipt-register', 'cash-register', 'tax-register', 'write-off-register'], true)) {
             $q = AccountReceipt::query()->whereIn('branch_id', $this->context->inScope()->pluck('id'))->whereIn('subscription_id', $subs->select('id'))->whereNull('voided_at')->with(['subscription.member', 'subscription.membershipPlan', 'creator']);
             $q->whereIn('kind', $register === 'write-off-register' ? ['write-off'] : ['payment', 'refund']);
             if ($register === 'cash-register') {
                 $q->where('payment_mode', 'CH');
+            }
+            if ($register === 'advance-receipt-register') {
+                $q->whereHas('subscription', fn (Builder $sub) => $sub->whereColumn('subscriptions.start_date', '>', 'account_receipts.paid_on'));
             }
             if ($mode = $this->filters['payment_mode'] ?? null) {
                 $q->where('payment_mode', $mode);

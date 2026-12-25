@@ -311,6 +311,7 @@ class StaffOptions
             'actions' => [
                 'collection_register' => 'Collection Register',
                 'receipt_register' => 'Receipt Register',
+                'advance_receipt_register' => 'Advance Receipt Register',
                 'receipt_register_log' => 'Receipt Register Log',
                 'subscription_register' => 'Subscription Register',
                 'session_register' => 'Session Register',
@@ -340,7 +341,7 @@ class StaffOptions
         ],
     ];
 
-    public const array MENUS = ['Traffic Analysis', 'Members Analysis', 'Enquiry FollowUp Stage Analysis', 'Collection Analysis', 'Subscriptions Analysis', 'Renewal Analysis', 'Follow up Analysis', 'Conversion Analysis', 'Enquiry Analysis', 'Enquiry Conversion Report', 'Expense Analysis', 'Profit & Loss Analysis', 'Billing Analysis', 'Sales Leaderboard', 'Daily Collection Analysis', 'PT Analysis', 'Leaderboard', 'Revenue Forecast', 'Weight Loss Analysis', 'Lead Source Analysis', 'Collection Report', 'Receipt Register', 'Subscriptions Register', 'Cash Register', 'Session Register', 'Recorded Session Register', 'Deleted Session Register', 'Coupon Code Register', 'Expired Membership Register', 'Expired Session Register', 'Balance Due Register', 'TAX Register', 'Write Off Register', 'Deleted Subscription Register', 'Trial Register', 'Cancel Subscription Register', 'Transfer Register', 'Freeze Register', 'Upgrade Register', 'Extension Register', 'Downgrade Register', 'Course Orders', 'Receipt Register Log', 'Recurring Payments Register', 'Classes Point deduction on Booking'];
+    public const array MENUS = ['Traffic Analysis', 'Members Analysis', 'Enquiry FollowUp Stage Analysis', 'Collection Analysis', 'Subscriptions Analysis', 'Renewal Analysis', 'Follow up Analysis', 'Conversion Analysis', 'Enquiry Analysis', 'Enquiry Conversion Report', 'Expense Analysis', 'Profit & Loss Analysis', 'Billing Analysis', 'Sales Leaderboard', 'Daily Collection Analysis', 'PT Analysis', 'Leaderboard', 'Revenue Forecast', 'Weight Loss Analysis', 'Lead Source Analysis', 'Collection Report', 'Receipt Register', 'Advance Receipt Register', 'Subscriptions Register', 'Cash Register', 'Session Register', 'Recorded Session Register', 'Deleted Session Register', 'Coupon Code Register', 'Expired Membership Register', 'Expired Session Register', 'Balance Due Register', 'TAX Register', 'Write Off Register', 'Deleted Subscription Register', 'Trial Register', 'Cancel Subscription Register', 'Transfer Register', 'Freeze Register', 'Upgrade Register', 'Extension Register', 'Downgrade Register', 'Course Orders', 'Receipt Register Log', 'Recurring Payments Register', 'Classes Point deduction on Booking', 'My Workout Plans', 'My Diet Plans', 'Verify Diet Food Listing', 'Verify Diet Recipe Listing', 'Recipe Listing', 'Exercise List', 'Audition List', 'Community', 'Challenge List', 'Team List', 'Category List', 'My Activity Plans', 'Activity Traffic', 'Wallet Register', 'Store List', 'Client Orders', 'Campaign List', 'Campaign Orders', 'WhatsApp Campaigns', 'Recharge History'];
 
     public const array TARGET_TYPES = ['PT' => 'Personal Training', 'GT' => 'General Training', 'BT' => 'Both', 'NEWPT' => 'New Personal Training', 'NEWGT' => 'New General Training', 'RENPT' => 'Renew Personal Training', 'RENGT' => 'Renew General Training'];
 

@@ -53,6 +53,16 @@ class AdminPanel
                     ['label' => 'Pending Approvals', 'url' => route('admin.gyms.index', ['status' => 'pending']), 'active' => $onGyms && request('status') === 'pending'],
                     ['label' => 'Suspended', 'url' => route('admin.gyms.index', ['status' => 'suspended']), 'active' => $onGyms && request('status') === 'suspended'],
                 ]],
+                ['label' => 'Tutorial & Help Videos', 'icon' => 'document', 'children' => [
+                    ['label' => 'Tutorial Videos', 'url' => route('admin.tutorials.index'), 'active' => request()->routeIs('admin.tutorials.*')],
+                    ['label' => "FAQ's", 'url' => route('admin.faqs.index'), 'active' => request()->routeIs('admin.faqs.*')],
+                ]],
+                ['label' => 'Integrations', 'icon' => 'settings', 'children' => [
+                    ['label' => 'Facebook App', 'url' => route('admin.facebook-app.edit'), 'active' => request()->routeIs('admin.facebook-app.*')],
+                ]],
+                ['label' => 'Workouts & Diet', 'icon' => 'dumbbell', 'children' => [
+                    ['label' => 'General Exercise List', 'url' => route('admin.exercises.index'), 'active' => request()->routeIs('admin.exercises.*')],
+                ]],
             ],
         ];
     }
@@ -131,6 +141,24 @@ class AdminPanel
                     ['label' => 'Notifications', 'url' => route('gym.notifications.create'), 'active' => request()->routeIs('gym.notifications.create')],
                     ['label' => 'WhatsApp Settings', 'url' => route('gym.notifications.whatsapp.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp.*')],
                     ['label' => 'WhatsApp API', 'url' => route('gym.notifications.whatsapp-api.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp-api.*')],
+                    ['label' => 'WhatsApp Campaigns', 'url' => route('gym.catalog.index', 'whatsapp-campaigns'), 'active' => request()->routeIs('gym.catalog.*') && request()->route('kind') === 'whatsapp-campaigns'],
+                    ['label' => 'WhatsApp (Third Party)', 'children' => [
+                        ['label' => 'QR Manager', 'url' => route('gym.whatsapp-gateway.manager'), 'active' => request()->routeIs('gym.whatsapp-gateway.manager')],
+                        ['label' => 'WhatsApp Settings', 'url' => route('gym.whatsapp-gateway.settings'), 'active' => request()->routeIs('gym.whatsapp-gateway.settings')],
+                        ['label' => 'Extended WhatsApp', 'url' => route('gym.whatsapp-gateway.bulk'), 'active' => request()->routeIs('gym.whatsapp-gateway.bulk')],
+                        ['label' => 'Messages History', 'url' => route('gym.whatsapp-gateway.history'), 'active' => request()->routeIs('gym.whatsapp-gateway.history')],
+                    ]],
+                    ['label' => 'SMS', 'children' => [
+                        ['label' => 'Balance & Recharge', 'url' => route('gym.sms.balance'), 'active' => request()->routeIs('gym.sms.balance')],
+                        ['label' => 'SMS Settings', 'url' => route('gym.sms.settings'), 'active' => request()->routeIs('gym.sms.settings')],
+                        ['label' => 'Send Bulk Messages', 'url' => route('gym.sms.bulk'), 'active' => request()->routeIs('gym.sms.bulk')],
+                        ['label' => 'Transactional SMS History', 'url' => route('gym.sms.history'), 'active' => request()->routeIs('gym.sms.history')],
+                        ['label' => 'Bulk Campaigns History', 'url' => route('gym.sms.campaigns'), 'active' => request()->routeIs('gym.sms.campaigns')],
+                        ['label' => 'Recharge History', 'url' => route('gym.catalog.index', 'sms-recharges'), 'active' => request()->routeIs('gym.catalog.*') && request()->route('kind') === 'sms-recharges'],
+                        ['label' => 'Help Centre', 'url' => route('gym.sms.help'), 'active' => request()->routeIs('gym.sms.help')],
+                    ]],
+                    ['label' => 'Email', 'url' => route('gym.fitness-center.settings.edit', 'email-manager'), 'active' => false],
+                    ['label' => 'Ads Connect', 'url' => route('gym.ads-connect.index'), 'active' => request()->routeIs('gym.ads-connect.*')],
                 ]],
                 ['label' => 'Trainers', 'icon' => 'dumbbell', 'children' => [
                     ['label' => 'Add Trainer', 'url' => route('gym.trainers.create'), 'active' => request()->routeIs('gym.trainers.create')],
@@ -199,9 +227,41 @@ class AdminPanel
                     ['label' => 'Currency Setting', 'url' => route('gym.fitness-center.settings.edit', 'currency'), 'active' => request()->routeIs('gym.fitness-center.settings.*') && request()->route('page') === 'currency'],
                     ['label' => 'Feedback', 'url' => route('gym.fitness-center.feedback.index'), 'active' => request()->routeIs('gym.fitness-center.feedback.*')],
                 ]],
+                ...self::catalogNavigation(['Workouts & Diet', 'Community', 'Challenges']),
+                ['label' => 'Tutorial & Help Videos', 'icon' => 'document', 'children' => [
+                    ['label' => 'Tutorial Videos', 'url' => route('gym.help.tutorials'), 'active' => request()->routeIs('gym.help.tutorials')],
+                    ...collect(HelpOptions::PRODUCTS)->map(fn (string $label, string $product): array => [
+                        'label' => $label."'s FAQ's", 'url' => route('gym.help.faqs', $product), 'active' => request()->routeIs('gym.help.faqs') && request()->route('product') === $product,
+                    ])->values()->all(),
+                    ['label' => "All FAQ's", 'url' => route('gym.help.faqs.all'), 'active' => request()->routeIs('gym.help.faqs.all')],
+                ]],
+                ['label' => 'Appointments', 'icon' => 'calendar', 'url' => route('gym.appointments.index'), 'active' => false],
+                ...self::catalogNavigation(['More Options']),
                 ['label' => 'Branches', 'icon' => 'building', 'url' => route('gym.branches.index'), 'active' => request()->routeIs('gym.branches.*')],
             ]),
         ];
+    }
+
+    /**
+     * The given catalogue groups of the sidebar, as CatalogOptions::NAVIGATION lists them.
+     *
+     * @param  list<string>  $groups
+     * @return list<array<string, mixed>>
+     */
+    private static function catalogNavigation(array $groups): array
+    {
+        $link = fn (array $entry): array => [
+            'label' => $entry[0],
+            'url' => route('gym.catalog.'.$entry[2], $entry[1]),
+            'active' => request()->routeIs('gym.catalog.*') && request()->route('kind') === $entry[1] && ($entry[2] === 'create' ? request()->routeIs('gym.catalog.create') : ! request()->routeIs('gym.catalog.create')),
+        ];
+
+        return collect(CatalogOptions::NAVIGATION)->only($groups)->map(fn (array $group, string $label): array => [
+            'label' => $label, 'icon' => $group['icon'],
+            'children' => collect($group['children'])->flatMap(fn (array $entries, string $sub): array => $sub === ''
+                ? array_map($link, $entries)
+                : [['label' => $sub, 'children' => array_map($link, $entries)]])->values()->all(),
+        ])->values()->all();
     }
 
     /**
