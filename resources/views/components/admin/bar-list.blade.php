@@ -11,7 +11,7 @@
     $fill = $series === 2 ? 'bg-series-2' : 'bg-series-1';
 @endphp
 
-@if (array_sum($rows) === 0)
+@if ((float) array_sum($rows) === 0.0)
     <p {{ $attributes->class('py-6 text-center text-sm text-slate-500') }}>{{ $empty }}</p>
 @else
     <ul {{ $attributes->class('flex flex-col gap-2') }}>

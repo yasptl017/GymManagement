@@ -105,6 +105,16 @@ class StaffAccess
 
             return $action === 'transaction' ? $this->has(AccountOptions::operationPermission((string) $this->request->input('operation'))) : $this->has('subscriptions.billing');
         }
+        if ($module === 'analysis') {
+            $page = $parts[2] ?? '';
+            $allowed = $this->menuAllowed(AnalysisOptions::PAGES[$page] ?? '');
+            if ($action === 'store') {
+                return $allowed && $this->has('members.edit');
+            }
+            $csv = AnalysisOptions::CSV[$page] ?? null;
+
+            return $allowed && (! $this->request->boolean('export') || ($csv !== null && $this->has('csv.'.$csv)));
+        }
         if ($module === 'app-settings') {
             return $this->has('app_settings.enabled');
         }

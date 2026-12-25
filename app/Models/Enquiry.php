@@ -327,4 +327,10 @@ class Enquiry extends Model
     {
         return $this->hasMany(MemberAttendance::class);
     }
+
+    /** @return HasMany<ClientMeasurement, $this> */
+    public function measurements(): HasMany
+    {
+        return $this->hasMany(ClientMeasurement::class);
+    }
 }

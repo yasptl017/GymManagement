@@ -150,6 +150,11 @@ class AdminPanel
                     ['label' => 'Client Attendance (Last 3 Days)', 'url' => route('gym.attendance-reports.clients', ['period' => '3']), 'active' => request()->routeIs('gym.attendance-reports.clients') && request('period') === '3'],
                     ['label' => 'Check-ins Leaderboard', 'url' => route('gym.attendance-reports.leaderboard'), 'active' => request()->routeIs('gym.attendance-reports.leaderboard')],
                 ]],
+                ['label' => 'Analysis', 'icon' => 'chart', 'children' => collect(AnalysisOptions::PAGES)->flatMap(fn (string $title, string $page): array => [
+                    ...($page === 'collection-report' ? [['label' => 'Branch Analysis', 'url' => route('gym.branches.analysis'), 'active' => request()->routeIs('gym.branches.analysis')]] : []),
+                    ['label' => $title, 'url' => route('gym.analysis.'.$page), 'active' => request()->routeIs('gym.analysis.'.$page, 'gym.analysis.'.$page.'.*')],
+                    ...($page === 'conversion' ? [['label' => 'Enquiry Analysis', 'url' => route('gym.enquiries.analysis'), 'active' => false]] : []),
+                ])->all()],
                 ['label' => 'App Settings', 'icon' => 'settings', 'children' => [
                     ['label' => 'On/Off Permission', 'url' => route('gym.app-settings.settings.edit', 'permissions'), 'active' => request()->routeIs('gym.app-settings.settings.*') && request()->route('page') === 'permissions'],
                     ['label' => 'Services List', 'url' => route('gym.app-settings.content.index', 'services'), 'active' => request()->routeIs('gym.app-settings.content.*') && request()->route('kind') === 'services'],
