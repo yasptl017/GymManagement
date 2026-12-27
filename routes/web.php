@@ -318,6 +318,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/programs/attendance', [ProgramAttendanceController::class, 'store'])->name('programs.attendance.store');
             Route::get('/programs/{program}/edit', [ProgramController::class, 'edit'])->name('programs.edit');
             Route::put('/programs/{program}', [ProgramController::class, 'update'])->name('programs.update');
+            Route::post('/programs/{program}/cancellations', [ProgramController::class, 'cancel'])->name('programs.cancellations.store');
+            Route::delete('/programs/{program}/cancellations/{cancellation}', [ProgramController::class, 'restore'])->name('programs.cancellations.destroy');
         });
         Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments.index');
         Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
@@ -386,6 +388,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/settings', [SmsController::class, 'settings'])->name('settings');
             Route::put('/settings', [SmsController::class, 'updateSettings'])->name('settings.update');
             Route::post('/test', [SmsController::class, 'test'])->name('test');
+            Route::post('/templates', [SmsController::class, 'storeTemplate'])->name('templates.store');
+            Route::delete('/templates/{template}', [SmsController::class, 'destroyTemplate'])->whereUuid('template')->name('templates.destroy');
             Route::get('/bulk', [SmsController::class, 'bulk'])->name('bulk');
             Route::post('/bulk', [SmsController::class, 'sendBulk'])->name('bulk.send');
             Route::get('/history', [SmsController::class, 'history'])->name('history');

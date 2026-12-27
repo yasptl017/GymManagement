@@ -76,4 +76,14 @@ class Program extends Model
     {
         return $this->hasMany(ProgramAttendance::class);
     }
+
+    /**
+     * The days the program does not run.
+     *
+     * @return HasMany<ProgramCancellation, $this>
+     */
+    public function cancellations(): HasMany
+    {
+        return $this->hasMany(ProgramCancellation::class);
+    }
 }

@@ -60,7 +60,34 @@
                             <td class="px-3 py-3 text-slate-700">{{ ClassOptions::PROGRAM_TYPES[$program->program_type] ?? $program->program_type }}</td>
                             <td class="max-w-56 truncate px-3 py-3"><a href="{{ $program->meeting_link }}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-500">{{ $program->meeting_link }}</a></td>
                             <td class="px-3 py-3"><x-admin.status-badge :status="$program->deactivated_at ? 'closed' : 'active'">{{ $program->deactivated_at ? 'Deactivated' : 'Active' }}</x-admin.status-badge></td>
-                            <td class="px-3 py-3 text-right whitespace-nowrap"><a href="{{ route('gym.classes.programs.edit', $program) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</a></td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap">
+                                <button type="button" data-dialog-open="cancellations-{{ $program->id }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Cancellations @if ($program->cancellations->isNotEmpty())<span class="tabular-nums">({{ $program->cancellations->count() }})</span>@endif</button>
+                                <a href="{{ route('gym.classes.programs.edit', $program) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</a>
+                                <dialog id="cancellations-{{ $program->id }}" aria-labelledby="cancellations-{{ $program->id }}-title" class="m-auto w-full max-w-md rounded-xl border border-slate-200 p-0 text-left whitespace-normal shadow-xl backdrop:bg-slate-900/40">
+                                    <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                                        <h2 id="cancellations-{{ $program->id }}-title" class="text-base font-semibold text-slate-900">Program Cancellations · {{ $program->name }}</h2>
+                                        <button type="button" data-dialog-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close"><x-admin.icon name="x" class="size-5" /></button>
+                                    </div>
+                                    <div class="flex flex-col gap-4 p-5 text-sm">
+                                        <ul class="divide-y divide-slate-100">
+                                            @forelse ($program->cancellations as $cancellation)
+                                                <li class="flex items-center justify-between gap-3 py-2">
+                                                    <span><span class="font-medium text-slate-900">{{ $cancellation->cancelled_on->format('D, d M Y') }}</span>@if ($cancellation->reason) <span class="text-slate-500">· {{ $cancellation->reason }}</span>@endif</span>
+                                                    <form method="POST" action="{{ route('gym.classes.programs.cancellations.destroy', [$program, $cancellation]) }}">@csrf @method('DELETE')<button class="text-xs font-medium text-indigo-600 hover:underline">Run again</button></form>
+                                                </li>
+                                            @empty
+                                                <li class="py-2 text-slate-500">No cancellations in the last 30 days or ahead.</li>
+                                            @endforelse
+                                        </ul>
+                                        <form method="POST" action="{{ route('gym.classes.programs.cancellations.store', $program) }}" class="flex flex-col gap-3">
+                                            @csrf
+                                            <x-form.input name="cancelled_on" label="Cancel on" type="date" :min="today()->toDateString()" required />
+                                            <x-form.input name="reason" label="Reason" maxlength="255" />
+                                            <button class="self-start rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500">Cancel Program</button>
+                                        </form>
+                                    </div>
+                                </dialog>
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="7" class="px-4 py-12 text-center text-sm text-slate-500">No programs yet. Add a program for your online sessions.</td></tr>

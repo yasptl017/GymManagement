@@ -19,7 +19,10 @@ use Illuminate\Support\Str;
 class MessageCenter
 {
     /** @var array<string, string> */
-    public const array STAFF_GROUPS = ['trainers' => 'All Trainers', 'staff' => 'All Staff Members'];
+    public const array STAFF_GROUPS = [
+        'trainers' => 'All Trainers', 'active_trainers' => 'All Active Trainers', 'inactive_trainers' => 'All Inactive Trainers', 'star_trainers' => 'All Star Trainers',
+        'staff' => 'All Staff Members', 'active_staff' => 'All Active Staff Members', 'inactive_staff' => 'All Inactive Staff Members',
+    ];
 
     /** @var array<string, string> */
     public const array STATUSES = ['QUEUED' => 'Queued', 'SENT' => 'Sent', 'FAILED' => 'Failed'];
@@ -47,8 +50,13 @@ class MessageCenter
     public static function recipients(Gym $gym, string $group, Collection $branchIds): Collection
     {
         if (isset(self::STAFF_GROUPS[$group])) {
-            $relation = $group === 'trainers' ? 'trainerProfile' : 'staffProfile';
-            $people = $gym->staff()->whereHas($relation)->with($relation)->get()
+            $relation = str_contains($group, 'trainers') ? 'trainerProfile' : 'staffProfile';
+            $people = $gym->staff()->whereHas($relation, fn ($profiles) => match (true) {
+                str_starts_with($group, 'active_') => $profiles->whereNull('deactivated_at'),
+                str_starts_with($group, 'inactive_') => $profiles->whereNotNull('deactivated_at'),
+                $group === 'star_trainers' => $profiles->whereNull('deactivated_at')->where('is_star', true),
+                default => $profiles,
+            })->with($relation)->get()
                 ->map(fn (User $user): array => ['enquiry_id' => null, 'branch_id' => null, 'phone' => (string) ($user->{$relation}->country_code.$user->{$relation}->mobile), 'name' => $user->name]);
         } else {
             return self::clientRecipients(NotificationAudience::query($group, null, $branchIds)->get(['id', 'branch_id', 'customer_first_name', 'customer_last_name', 'country_code', 'mobile']));

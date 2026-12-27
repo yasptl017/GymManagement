@@ -249,18 +249,53 @@ document.addEventListener('change', (event) => {
 });
 
 // data-char-count="<field id>": shows how many characters the field holds out of its maxlength.
+// With data-char-limit="160" it shows how many messages (credits) the text takes instead.
 function syncCharCounts() {
     document.querySelectorAll('[data-char-count]').forEach((counter) => {
         const field = document.getElementById(counter.dataset.charCount);
 
-        if (field) {
-            counter.textContent = `${field.value.length} / ${field.maxLength}`;
+        if (!field) {
+            return;
         }
+
+        const limit = Number(counter.dataset.charLimit);
+
+        if (!limit) {
+            counter.textContent = `${field.value.length} / ${field.maxLength}`;
+
+            return;
+        }
+
+        const parts = Math.max(1, Math.ceil(field.value.length / limit));
+
+        counter.textContent = `Characters: ${field.value.length} · ${parts} credit${parts === 1 ? '' : 's'} per recipient`
+            + (parts > 1 ? ` (over ${limit} characters costs ${parts}x credits)` : '');
+        counter.classList.toggle('text-amber-600', parts > 1);
     });
 }
 
 document.addEventListener('input', syncCharCounts);
 syncCharCounts();
+
+// data-fill-fields: a select whose chosen option's data-fill JSON ({fieldName: value}) is copied
+// into the same form's fields.
+document.addEventListener('change', (event) => {
+    const select = event.target.closest('[data-fill-fields]');
+    const fill = select?.selectedOptions[0]?.dataset.fill;
+
+    if (!fill) {
+        return;
+    }
+
+    Object.entries(JSON.parse(fill)).forEach(([name, value]) => {
+        const field = select.form?.elements.namedItem(name);
+
+        if (field) {
+            field.value = value;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
+});
 
 // data-filter-rows="<container id>": a select that shows only the rows whose space-separated
 // data-categories include the chosen value; an empty choice shows every row.

@@ -27,6 +27,7 @@ class NotificationAudience
         'male_enquiries' => 'All Male Enquiries',
         'female_enquiries' => 'All Female Enquiries',
         'members' => 'All Members',
+        'active_members' => 'All Active Members',
         'male_members' => 'All Male Members',
         'female_members' => 'All Female Members',
         'expired_members' => 'Expired Membership',
@@ -45,6 +46,7 @@ class NotificationAudience
         match ($group) {
             'enquiries', 'male_enquiries', 'female_enquiries' => $query->whereDoesntHave('subscriptions'),
             'members', 'male_members', 'female_members' => $query->whereHas('subscriptions'),
+            'active_members' => $query->whereHas('subscriptions', fn (Builder $subscriptions) => $subscriptions->active()),
             'expired_members' => $query->whereHas('subscriptions')
                 ->whereDoesntHave('subscriptions', fn (Builder $subscriptions) => $subscriptions->where('end_date', '>=', today())),
         };

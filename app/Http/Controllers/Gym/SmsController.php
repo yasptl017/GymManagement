@@ -16,6 +16,7 @@ use App\Support\WhatsappCloudApi;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -25,6 +26,12 @@ use Illuminate\View\View;
  */
 class SmsController extends Controller
 {
+    /** @var array<string, string> */
+    public const array TEMPLATE_ROUTES = ['promotional' => 'Promotional', 'transactional' => 'Transactional'];
+
+    /** How many templates the SMS Template list holds. */
+    public const int MAX_TEMPLATES = 50;
+
     private function account(BranchContext $context): MessagingAccount
     {
         return MessagingAccount::for($context->gymOrFail(), 'msg91');
@@ -65,6 +72,7 @@ class SmsController extends Controller
             throw ValidationException::withMessages(['auth_key' => 'Enter the auth key of your MSG91 account.']);
         }
         $account->settings = [
+            'library' => $account->setting('library') ?? [],
             'sender_id' => $request->validated('sender_id'),
             'dlt_entity_id' => $request->validated('dlt_entity_id'),
             'automations' => array_values($request->validated('automations', [])),
@@ -73,6 +81,42 @@ class SmsController extends Controller
         $account->save();
 
         return redirect()->route('gym.sms.settings')->with('status', 'SMS settings saved.');
+    }
+
+    /**
+     * Save a DLT template to the SMS Template list, so Send Bulk Messages can pick it.
+     */
+    public function storeTemplate(Request $request, BranchContext $context): RedirectResponse
+    {
+        $data = $request->validate([
+            'template_name' => ['required', 'string', 'max:80'],
+            'template_route' => ['required', Rule::in(array_keys(self::TEMPLATE_ROUTES))],
+            'template_id' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9]+$/'],
+            'template_body' => ['required', 'string', 'max:1000'],
+        ], ['template_id.regex' => 'MSG91 template IDs have only letters and digits.']);
+        $account = $this->account($context);
+        $library = $account->setting('library') ?? [];
+        abort_if(count($library) >= self::MAX_TEMPLATES, 422, 'The template list is full.');
+        $library[(string) Str::uuid()] = ['name' => $data['template_name'], 'route' => $data['template_route'], 'template_id' => $data['template_id'], 'body' => $data['template_body']];
+        $account->settings = [...($account->settings ?? []), 'library' => $library];
+        $account->save();
+
+        return redirect()->route('gym.sms.settings')->with('status', 'SMS template saved.');
+    }
+
+    /**
+     * Take a template off the SMS Template list.
+     */
+    public function destroyTemplate(string $template, BranchContext $context): RedirectResponse
+    {
+        $account = $this->account($context);
+        $library = $account->setting('library') ?? [];
+        abort_unless(isset($library[$template]), 404);
+        unset($library[$template]);
+        $account->settings = [...($account->settings ?? []), 'library' => $library];
+        $account->save();
+
+        return redirect()->route('gym.sms.settings')->with('status', 'SMS template removed.');
     }
 
     /**
@@ -105,6 +149,7 @@ class SmsController extends Controller
         return view('gym.messaging.bulk', [
             'channel' => 'sms', 'configured' => $account->exists && $account->credential('auth_key') !== null,
             'defaultTemplate' => $account->setting('templates')['bulk'] ?? null, 'selectedBranch' => $context->selected(),
+            'library' => $account->setting('library') ?? [],
             'audiences' => MessageCenter::audiencesWithCounts($context->gymOrFail(), $context->inScope()->pluck('id')),
         ]);
     }

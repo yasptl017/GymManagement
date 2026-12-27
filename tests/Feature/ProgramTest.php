@@ -120,3 +120,22 @@ test('staff need the program permissions', function () {
     $this->actingAs($staff)->get(route('gym.classes.programs.create'))->assertForbidden();
     $this->actingAs($staff)->get(route('gym.classes.programs.attendance.index'))->assertForbidden();
 });
+
+test('a program can be cancelled on a future day and run again', function () {
+    $program = Program::factory()->for($this->branch)->create(['name' => 'Online Yoga']);
+    $this->actingAs($this->owner);
+    $store = route('gym.classes.programs.cancellations.store', $program);
+
+    $this->post($store, ['cancelled_on' => '2026-12-31', 'reason' => 'New Year eve'])->assertSessionHas('status', 'Online Yoga cancelled on 31 Dec 2026.');
+    $this->post($store, ['cancelled_on' => '2026-12-31'])->assertSessionHasErrors(['cancelled_on' => 'The program is already cancelled on this day.']);
+    $this->post($store, ['cancelled_on' => '2026-12-20'])->assertSessionHasErrors('cancelled_on');
+
+    $this->get(route('gym.classes.programs.index'))->assertSee('Program Cancellations')->assertSee('Thu, 31 Dec 2026')->assertSee('New Year eve');
+
+    $cancellation = $program->cancellations()->sole();
+    $this->delete(route('gym.classes.programs.cancellations.destroy', [$program, $cancellation]))->assertSessionHas('status', 'Online Yoga runs again on 31 Dec 2026.');
+    $this->assertModelMissing($cancellation);
+
+    $foreign = Program::factory()->create();
+    $this->post(route('gym.classes.programs.cancellations.store', $foreign), ['cancelled_on' => '2026-12-31'])->assertNotFound();
+});

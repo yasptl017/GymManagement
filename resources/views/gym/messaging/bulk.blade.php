@@ -31,12 +31,27 @@
                 <x-form.textarea name="mobiles" label="Mobile Numbers" :value="old('mobiles')" rows="3" maxlength="20000" hint="One per line or separated by commas. Ten-digit numbers get your default country code." />
             </div>
             @if ($sms)
+                @if (($library ?? []) !== [])
+                    <div class="flex flex-col gap-1.5">
+                        <label for="sms_template" class="text-sm font-medium text-slate-700">SMS Template</label>
+                        <select id="sms_template" data-fill-fields class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="">Select Template</option>
+                            @foreach ($library as $saved)
+                                <option data-fill="{{ json_encode(['template_id' => $saved['template_id'], 'body' => $saved['body']]) }}">{{ \App\Http\Controllers\Gym\SmsController::TEMPLATE_ROUTES[$saved['route']] ?? '' }} - {{ $saved['name'] }}</option>
+                            @endforeach
+                        </select>
+                        <p class="text-xs text-slate-500">Fills in the template ID and message. Promotional SMS skip DND numbers and go out 10 AM to 9 PM only.</p>
+                    </div>
+                @endif
                 <x-form.input name="template_id" label="MSG91 Template ID" :value="old('template_id', $defaultTemplate)" maxlength="40" required />
                 @foreach (['var1', 'var2', 'var3'] as $variable)
                     <x-form.input :name="'variables['.$variable.']'" :label="'##'.$variable.'## value'" :value="old('variables.'.$variable)" maxlength="100" />
                 @endforeach
             @endif
             <x-form.textarea name="body" :label="$sms ? 'Message Body (as approved on DLT)' : 'Message Body'" :value="old('body')" rows="5" :maxlength="$sms ? 1000 : 4000" required class="sm:col-span-2 xl:col-span-3" :hint="$sms ? 'Kept in the history and used to count credits. ##name## is each client\'s first name.' : '{name} becomes each person\'s first name and {gym} your gym\'s name.'" />
+            @if ($sms)
+                <p class="text-xs text-slate-500 sm:col-span-2 xl:col-span-3" data-char-count="body" data-char-limit="160" aria-live="polite"></p>
+            @endif
         </x-form.section>
         <section class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
             <h2 class="mb-2 font-semibold text-slate-900">{{ $sms ? 'Send Bulk SMS' : 'Send Bulk WhatsApp' }} : Terms & Conditions</h2>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Gym;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\SaveProgramRequest;
 use App\Models\Program;
+use App\Models\ProgramCancellation;
 use App\Support\BranchContext;
 use App\Support\ClassOptions;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProgramController extends Controller
@@ -33,7 +35,7 @@ class ProgramController extends Controller
         $programs = $this->inScope($branchContext)
             ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
             ->when($filters['type'] ?? null, fn (Builder $query, string $type) => $query->where('program_type', $type))
-            ->with(['branch', 'trainers:id,name'])
+            ->with(['branch', 'trainers:id,name', 'cancellations' => fn ($query) => $query->whereDate('cancelled_on', '>=', today()->subDays(30))->orderBy('cancelled_on')])
             ->orderBy('start_time')
             ->orderBy('name')
             ->paginate(20)
@@ -148,6 +150,39 @@ class ProgramController extends Controller
     /**
      * @return Builder<Program>
      */
+    /**
+     * Program Cancellations: mark a day the program does not run.
+     */
+    public function cancel(Request $request, Program $program, BranchContext $branchContext): RedirectResponse
+    {
+        $program = $this->find($program, $branchContext);
+        $data = $request->validate([
+            'cancelled_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+        if ($program->cancellations()->whereDate('cancelled_on', $data['cancelled_on'])->exists()) {
+            throw ValidationException::withMessages(['cancelled_on' => 'The program is already cancelled on this day.']);
+        }
+
+        $cancellation = $program->cancellations()->make($data);
+        $cancellation->created_by = $request->user()->id;
+        $cancellation->save();
+
+        return back()->with('status', $program->name.' cancelled on '.$cancellation->cancelled_on->format('d M Y').'.');
+    }
+
+    /**
+     * Take a day off the program's cancellations, so it runs again that day.
+     */
+    public function restore(Program $program, ProgramCancellation $cancellation, BranchContext $branchContext): RedirectResponse
+    {
+        $program = $this->find($program, $branchContext);
+        abort_unless($cancellation->program_id === $program->id, 404);
+        $cancellation->delete();
+
+        return back()->with('status', $program->name.' runs again on '.$cancellation->cancelled_on->format('d M Y').'.');
+    }
+
     private function inScope(BranchContext $branchContext): Builder
     {
         return Program::query()->whereIn('branch_id', $branchContext->inScope()->pluck('id'));

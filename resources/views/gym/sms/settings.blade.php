@@ -37,4 +37,31 @@
         </x-form.section>
         <div><button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Send Test SMS</button></div>
     </form>
+    <section class="rounded-xl border border-slate-200 bg-white">
+        <div class="border-b border-slate-200 px-5 py-4">
+            <h2 class="text-base font-semibold text-slate-900">SMS Template List</h2>
+            <p class="mt-1 text-sm text-slate-500">Your DLT-approved templates, picked by name on Send Bulk Messages.</p>
+        </div>
+        <ul class="divide-y divide-slate-100">
+            @forelse ($account->setting('library') ?? [] as $templateKey => $saved)
+                <li class="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                    <div class="min-w-0">
+                        <p class="font-medium text-slate-900">{{ \App\Http\Controllers\Gym\SmsController::TEMPLATE_ROUTES[$saved['route']] ?? '' }} - {{ $saved['name'] }} <span class="font-mono text-xs text-slate-500">{{ $saved['template_id'] }}</span></p>
+                        <p class="mt-1 text-slate-600">{{ $saved['body'] }}</p>
+                    </div>
+                    <form method="POST" action="{{ route('gym.sms.templates.destroy', $templateKey) }}">@csrf @method('DELETE')<button data-confirm="Remove this template?" class="text-xs font-medium text-rose-600 hover:underline">Remove</button></form>
+                </li>
+            @empty
+                <li class="px-5 py-6 text-sm text-slate-500">No templates saved yet.</li>
+            @endforelse
+        </ul>
+        <form method="POST" action="{{ route('gym.sms.templates.store') }}" class="grid gap-4 border-t border-slate-200 p-5 sm:grid-cols-3">
+            @csrf
+            <x-form.input name="template_name" label="Template Name" maxlength="80" required />
+            <x-form.select name="template_route" label="Route" :options="\App\Http\Controllers\Gym\SmsController::TEMPLATE_ROUTES" :placeholder="null" required />
+            <x-form.input name="template_id" label="MSG91 Template ID" maxlength="40" required />
+            <x-form.textarea name="template_body" label="Approved Message Text" rows="3" maxlength="1000" required class="sm:col-span-3" hint="Exactly as approved on DLT, with ##name## and ##var1##... where values go." />
+            <div><button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Add Template</button></div>
+        </form>
+    </section>
 </x-layouts.admin>

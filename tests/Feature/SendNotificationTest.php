@@ -90,6 +90,7 @@ test('a notification goes to everyone in the chosen group', function (string $gr
     'all members' => ['members', null, ['Chirag', 'Disha', 'Esha']],
     'male members' => ['male_members', null, ['Chirag']],
     'female members' => ['female_members', null, ['Disha', 'Esha']],
+    'active members' => ['active_members', null, ['Chirag', 'Disha']],
     'expired membership' => ['expired_members', null, ['Esha']],
     'members in a category' => ['members', 'personal_training', ['Disha']],
     'enquiries in a category' => ['enquiries', 'weight_training', ['Arjun']],

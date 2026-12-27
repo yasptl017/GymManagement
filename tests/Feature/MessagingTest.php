@@ -9,6 +9,7 @@ use App\Models\MessageLog;
 use App\Models\MessagingAccount;
 use App\Models\StaffAccessControl;
 use App\Models\Subscription;
+use App\Models\TrainerProfile;
 use App\Models\User;
 use App\Support\MessagingOptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -246,3 +247,45 @@ test('staff need broadcast access for SMS, third-party WhatsApp and Ads Connect'
     $this->get(route('gym.whatsapp-gateway.manager'))->assertForbidden();
     $this->get(route('gym.ads-connect.index'))->assertForbidden();
 });
+
+test('saved SMS templates are listed on settings and offered on the bulk page until removed', function () {
+    MessagingAccount::factory()->for($this->gym)->create();
+
+    $this->actingAs($this->owner)->post(route('gym.sms.templates.store'), ['template_name' => 'Renewal Offer', 'template_route' => 'promotional', 'template_id' => 'tmplRenew01', 'template_body' => 'Hi ##name##, renew today.'])
+        ->assertSessionHasNoErrors()->assertRedirect(route('gym.sms.settings'));
+    $this->put(route('gym.sms.settings.update'), ['sender_id' => 'GYMFIT'])->assertSessionHasNoErrors();
+
+    $library = MessagingAccount::query()->sole()->settings['library'];
+    expect($library)->toHaveCount(1)->and(array_values($library)[0])->toBe(['name' => 'Renewal Offer', 'route' => 'promotional', 'template_id' => 'tmplRenew01', 'body' => 'Hi ##name##, renew today.']);
+    $this->get(route('gym.sms.settings'))->assertSeeInOrder(['SMS Template List', 'Promotional - Renewal Offer', 'tmplRenew01']);
+    $this->get(route('gym.sms.bulk'))->assertOk()->assertSee('Promotional - Renewal Offer')->assertSee('tmplRenew01');
+
+    $this->delete(route('gym.sms.templates.destroy', array_key_first($library)))->assertRedirect(route('gym.sms.settings'));
+    expect(MessagingAccount::query()->sole()->settings['library'])->toBe([]);
+    $this->delete(route('gym.sms.templates.destroy', array_key_first($library)))->assertNotFound();
+});
+
+test('an SMS template needs a valid route and template ID', function (array $input, string $error) {
+    $this->actingAs($this->owner)->post(route('gym.sms.templates.store'), ['template_name' => 'Offer', 'template_route' => 'promotional', 'template_id' => 'tmpl01', 'template_body' => 'Hi', ...$input])->assertSessionHasErrors($error);
+})->with([
+    'unknown route' => [['template_route' => 'international'], 'template_route'],
+    'id with symbols' => [['template_id' => 'tmpl-01'], 'template_id'],
+    'missing body' => [['template_body' => ''], 'template_body'],
+]);
+
+test('a bulk SMS can go to star trainers or active staff only', function (string $audience, array $expected) {
+    Queue::fake();
+    MessagingAccount::factory()->for($this->gym)->create();
+    $trainer = fn (array $attributes): TrainerProfile => TrainerProfile::factory()->create(['user_id' => User::factory()->role(UserRole::Trainer)->create(['gym_id' => $this->gym->id]), ...$attributes]);
+    $trainer(['mobile' => '9811111111', 'is_star' => true]);
+    $trainer(['mobile' => '9822222222']);
+    $trainer(['mobile' => '9833333333', 'is_star' => true, 'deactivated_at' => now()]);
+
+    $this->actingAs($this->owner)->post(route('gym.sms.bulk.send'), ['audience' => $audience, 'template_id' => 'tmplBulk', 'body' => 'Hi', 'accept_terms' => '1'])->assertSessionHasNoErrors();
+
+    expect(MessageLog::query()->pluck('recipient')->sort()->values()->all())->toBe($expected);
+})->with([
+    'star trainers' => ['star_trainers', ['919811111111']],
+    'active trainers' => ['active_trainers', ['919811111111', '919822222222']],
+    'inactive trainers' => ['inactive_trainers', ['919833333333']],
+]);
