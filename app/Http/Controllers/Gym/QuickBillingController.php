@@ -7,9 +7,11 @@ use App\Http\Requests\Gym\StoreQuickBillingRequest;
 use App\Models\AccountReceipt;
 use App\Models\Batch;
 use App\Models\Enquiry;
+use App\Models\MembershipPlan;
 use App\Models\Subscription;
 use App\Support\AccountRegisters;
 use App\Support\BranchContext;
+use App\Support\MembershipPlanOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,14 @@ class QuickBillingController extends Controller
         $gym = $branchContext->gymOrFail();
         $branches = $branchContext->branches();
         $memberCode = $request->string('member')->trim()->toString();
+        $plans = $gym->membershipPlans()->active()->orderBy('app_sequence')->orderBy('name')->get();
+        $kind = in_array($request->query('kind'), ['pt', 'trial'], true) ? (string) $request->query('kind') : null;
+        $kindPlans = match ($kind) {
+            'pt' => $plans->filter(fn (MembershipPlan $plan): bool => in_array(MembershipPlanOptions::PersonalTrainingCategory, $plan->categories ?? [], true))->values(),
+            'trial' => $plans->where('is_free_trial', true)->values(),
+            default => $plans,
+        };
+        $planId = $request->integer('plan');
 
         return view('gym.billing.create', [
             'values' => [
@@ -43,8 +53,14 @@ class QuickBillingController extends Controller
                 'invoice_date' => today()->toDateString(),
                 'receipt_date' => today()->toDateString(),
                 'payment_mode' => 'CH',
+                'membership_plan_id' => $plans->contains('id', $planId) ? $planId : null,
             ],
-            'plans' => $gym->membershipPlans()->active()->orderBy('app_sequence')->orderBy('name')->get(),
+            'plans' => $kindPlans->isEmpty() ? $plans : $kindPlans,
+            'planNotice' => match (true) {
+                $kind === null => null,
+                $kindPlans->isEmpty() => $kind === 'pt' ? 'No plan offers Personal Training / Nutrition yet, so all plans are listed.' : 'No free trial plan exists yet, so all plans are listed.',
+                default => $kind === 'pt' ? 'Showing Personal Training plans.' : 'Showing free trial plans.',
+            },
             'branches' => $branches,
             'employees' => $branchContext->employees(),
             'trainers' => $branchContext->trainers(),

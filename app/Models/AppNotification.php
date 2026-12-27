@@ -45,7 +45,7 @@ class AppNotification extends Model
     protected function audienceLabel(): Attribute
     {
         return Attribute::get(fn (): string => collect([
-            NotificationAudience::GROUPS[$this->user_group] ?? $this->user_group,
+            NotificationAudience::GROUPS[$this->user_group] ?? NotificationAudience::SINGLE_MEMBER_LABELS[$this->user_group] ?? $this->user_group,
             NotificationAudience::fitnessCategories()[$this->fitness_category] ?? null,
         ])->filter()->implode(' · '));
     }

@@ -2,14 +2,16 @@
 
 namespace App\Support;
 
+use App\Models\Gym;
+
 /**
  * Per-panel configuration for the shared admin layout (sidebar, search and top bar).
  *
  * @phpstan-type NavLink array{label: string, url: string, active: bool}
  * @phpstan-type NavGroup array{label: string, children: list<NavLink>}
  * @phpstan-type NavItem array{label: string, icon: string, url?: string, active?: bool, children?: list<NavLink|NavGroup>}
- * @phpstan-type Notification array{title: string, body: string, time: string}
- * @phpstan-type PanelConfig array{subtitle: string, home: string, navigation: list<NavItem>, search: array{action: string, placeholder: string}, notifications: list<Notification>, notifications_link: array{label: string, url: string}, branch_switcher: bool}
+ * @phpstan-type Notification array{title: string, body: string, time: string, url?: string}
+ * @phpstan-type PanelConfig array{subtitle: string, home: string, navigation: list<NavItem>, search: array{action: string, placeholder: string}, notifications: list<Notification>, unread: int, mark_read?: string, notifications_link: array{label: string, url: string}, account_links: list<array{label: string, icon: string, url: string}>, branch_switcher: bool}
  */
 class AdminPanel
 {
@@ -40,10 +42,10 @@ class AdminPanel
             'home' => route('admin.dashboard'),
             'branch_switcher' => false,
             'search' => ['action' => route('admin.gyms.index'), 'placeholder' => 'Search gyms, owners, cities...'],
-            'notifications' => [
-                ['title' => 'FlexZone Studio', 'body' => 'registered and awaits approval.', 'time' => '4 days ago'],
-                ['title' => 'Core Strength Gym', 'body' => 'submitted documents.', 'time' => '1 month ago'],
-            ],
+            'notifications' => $pending = Gym::query()->where('status', 'pending')->latest()->limit(5)->get()
+                ->map(fn (Gym $gym): array => ['title' => $gym->name, 'body' => 'registered and awaits approval.', 'time' => $gym->created_at->diffForHumans(), 'url' => route('admin.gyms.index', ['status' => 'pending'])])->all(),
+            'unread' => count($pending),
+            'account_links' => [],
             'notifications_link' => ['label' => 'View pending approvals', 'url' => route('admin.gyms.index', ['status' => 'pending'])],
             'navigation' => [
                 ['label' => 'Dashboard', 'icon' => 'home', 'url' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard')],
@@ -72,17 +74,24 @@ class AdminPanel
      */
     private static function gym(): array
     {
+        $user = request()->user();
+        $alerts = $user === null ? collect() : GymAlerts::for(app(BranchContext::class), $user);
 
         return [
             'subtitle' => 'Gym Admin',
             'home' => route('gym.dashboard'),
             'branch_switcher' => true,
             'search' => ['action' => route('gym.members.index'), 'placeholder' => 'Search members by name or ID...'],
-            'notifications' => [
-                ['title' => 'Memberships expiring', 'body' => 'this week need renewal reminders.', 'time' => 'Today'],
-                ['title' => 'New member', 'body' => 'joined through the front desk.', 'time' => '2 hours ago'],
-            ],
-            'notifications_link' => ['label' => 'View expiring memberships', 'url' => route('gym.accounts.registers.index', ['register' => 'expired-membership-register'])],
+            'notifications' => $alerts->map(fn (array $alert): array => [
+                'title' => $alert['title'], 'body' => $alert['body'], 'time' => $alert['at']->isToday() && $alert['at']->format('H:i') !== '00:00' ? $alert['at']->diffForHumans() : 'Today', 'url' => $alert['url'],
+            ])->all(),
+            'unread' => $user === null ? 0 : GymAlerts::unreadCount($alerts, $user),
+            'mark_read' => route('gym.alerts.read'),
+            'notifications_link' => ['label' => 'See All', 'url' => route('gym.alerts.index')],
+            'account_links' => array_values(array_filter([
+                ['label' => 'My Profile', 'icon' => 'user', 'url' => route('gym.profile.edit')],
+                $user !== null && app(StaffAccess::class)->allows('gym.fitness-center.settings.edit') ? ['label' => 'Account Settings', 'icon' => 'settings', 'url' => route('gym.fitness-center.settings.edit', 'settings')] : null,
+            ])),
             'navigation' => self::visibleTo([
                 ['label' => 'Dashboard', 'icon' => 'home', 'url' => route('gym.dashboard'), 'active' => request()->routeIs('gym.dashboard')],
                 ['label' => 'Enquiry', 'icon' => 'chat', 'children' => [
@@ -99,6 +108,7 @@ class AdminPanel
                     ['label' => 'Client Referrals', 'url' => route('gym.members.referrals'), 'active' => request()->routeIs('gym.members.referrals')],
                     ['label' => 'Members Birthday Listing', 'url' => route('gym.members.birthdays'), 'active' => request()->routeIs('gym.members.birthdays')],
                     ['label' => 'Other Branch Members', 'url' => route('gym.members.other-branch'), 'active' => request()->routeIs('gym.members.other-branch')],
+                    ['label' => 'Feedback', 'url' => route('gym.members.feedback'), 'active' => request()->routeIs('gym.members.feedback')],
                 ]],
                 ['label' => 'Memberships', 'icon' => 'credit-card', 'children' => [
                     ['label' => 'Membership Plans', 'children' => [

@@ -554,7 +554,7 @@ function hideChartTip() {
 window.addEventListener('scroll', hideChartTip, { passive: true });
 
 // WhatsApp composer -----------------------------------------------------------
-// Sending is not connected yet: the send button only checks the message and shows a notice.
+// One client, or the selected rows. Without a linked number only one client can be messaged (in WhatsApp itself).
 
 document.addEventListener('click', (event) => {
     const opener = event.target.closest('[data-whatsapp-open]');
@@ -564,28 +564,51 @@ document.addEventListener('click', (event) => {
         const form = dialog.querySelector('form');
         const selected = document.querySelectorAll('[data-select-row]:checked').length;
         const [singular, plural] = (opener.dataset.whatsappNoun ?? 'enquiry,enquiries').split(',');
+        const single = Boolean(opener.dataset.whatsappId);
+        const linked = form.dataset.whatsappLinked === '1';
+        const notice = dialog.querySelector('[data-whatsapp-notice]');
 
         form.elements.enquiry_id.value = opener.dataset.whatsappId ?? '';
         dialog.querySelector('[data-whatsapp-recipients]').textContent = opener.dataset.whatsappName
             ?? `${selected} selected ${selected === 1 ? singular : plural}`;
-        dialog.querySelector('[data-whatsapp-notice]').hidden = true;
+        form.target = !linked && (single || selected === 1) ? '_blank' : '';
+        dialog.querySelector('[data-whatsapp-send]').disabled = !linked && !single && selected !== 1;
+
+        if (notice) {
+            notice.hidden = linked || single || selected === 1;
+        }
+
         closeAllDropdowns();
         dialog.showModal();
+    }
+});
 
+// Composer forms for the selected rows -----------------------------------------
+// [data-selection-form] sends the checked [data-select-row] values as ids[] unless it names one enquiry_id.
+
+document.addEventListener('submit', (event) => {
+    const form = event.target.closest('[data-selection-form]');
+
+    if (!form) {
         return;
     }
 
-    const send = event.target.closest('[data-whatsapp-send]');
+    form.querySelectorAll('input[data-selection-id]').forEach((input) => input.remove());
 
-    if (send) {
-        const form = send.closest('form');
-
-        if (!form.reportValidity()) {
-            return;
-        }
-
-        form.querySelector('[data-whatsapp-notice]').hidden = false;
+    if (form.elements.enquiry_id?.value) {
+        return;
     }
+
+    const ids = new Set([...document.querySelectorAll('[data-select-row]:checked')].map((box) => box.dataset.clientId ?? box.value));
+
+    ids.forEach((id) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ids[]';
+        input.value = id;
+        input.dataset.selectionId = '';
+        form.append(input);
+    });
 });
 
 // Code lookup popup -----------------------------------------------------------
@@ -682,4 +705,62 @@ document.addEventListener('change', (event) => {
         setValue(name, document.getElementById(sourceId)?.value);
     });
     Object.entries(JSON.parse(checkbox.dataset.copyValues ?? '{}')).forEach(([name, value]) => setValue(name, value));
+});
+
+// A link ending in #dialog-id (e.g. from the member profile's Membership Actions) opens that dialog.
+if (window.location.hash.length > 1) {
+    const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+
+    if (target instanceof HTMLDialogElement) {
+        target.showModal();
+    }
+}
+
+// Webcam photo ---------------------------------------------------------------
+
+// [data-webcam]: open the camera, capture a frame and put it in the form's file input as a JPEG.
+document.querySelectorAll('[data-webcam]').forEach((form) => {
+    const video = form.querySelector('[data-webcam-video]');
+    const canvas = form.querySelector('[data-webcam-canvas]');
+    const input = form.querySelector('[data-webcam-input]');
+    const openButton = form.querySelector('[data-webcam-open]');
+    const captureButton = form.querySelector('[data-webcam-capture]');
+    const error = form.querySelector('[data-webcam-error]');
+    let stream = null;
+
+    const stop = () => {
+        stream?.getTracks().forEach((track) => track.stop());
+        stream = null;
+        video.classList.add('hidden');
+        captureButton.classList.add('hidden');
+    };
+
+    openButton.addEventListener('click', async () => {
+        error.classList.add('hidden');
+
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+            video.srcObject = stream;
+            video.classList.remove('hidden');
+            canvas.classList.add('hidden');
+            captureButton.classList.remove('hidden');
+        } catch {
+            error.classList.remove('hidden');
+        }
+    });
+
+    captureButton.addEventListener('click', () => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        canvas.toBlob((blob) => {
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([blob], 'webcam.jpg', { type: 'image/jpeg' }));
+            input.files = transfer.files;
+            canvas.classList.remove('hidden');
+            stop();
+        }, 'image/jpeg', 0.9);
+    });
+
+    form.closest('dialog')?.addEventListener('close', stop);
 });

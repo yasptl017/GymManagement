@@ -26,6 +26,12 @@
             <a href="{{ route('gym.members.export', request()->query()) }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50">
                 <x-admin.icon name="document" class="size-4" /> Export to CSV
             </a>
+            <a href="{{ route('gym.members.import.errors') }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50">
+                Incorrect Entries <span class="rounded-full bg-slate-100 px-1.5 text-xs tabular-nums">{{ $importErrorCount }}</span>
+            </a>
+            <a href="{{ route('gym.members.import.create') }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50">
+                <x-admin.icon name="document" class="size-4" /> Import Members
+            </a>
             <a href="{{ route('gym.members.create') }}" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500">
                 <x-admin.icon name="plus" class="size-4" /> Add Member
             </a>
@@ -36,6 +42,16 @@
         <a href="{{ route('gym.members.index') }}" class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-600/20 ring-inset hover:opacity-80">
             Total Members <span class="rounded-full bg-white/70 px-1.5 text-xs tabular-nums">{{ $totalMembers }}</span>
         </a>
+        @foreach (['live' => 'Total Active', 'inactive' => 'Inactive', 'without' => 'No Subscription', 'pending' => 'Pending'] as $status => $statusLabel)
+            <a href="{{ route('gym.members.index', ['member_status' => $status]) }}" @class([
+                'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset hover:opacity-80',
+                'bg-indigo-600 text-white ring-indigo-600' => $filter->get('member_status') === $status,
+                'bg-white text-slate-700 ring-slate-200' => $filter->get('member_status') !== $status,
+            ])>
+                {{ $statusLabel }} <span class="rounded-full bg-slate-100 px-1.5 text-xs text-slate-700 tabular-nums">{{ $statusCounts[$status] }}</span>
+            </a>
+        @endforeach
+        <a href="{{ route('gym.analysis.members') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">View Analysis</a>
         <span class="mx-1 hidden h-5 w-px bg-slate-200 sm:block"></span>
         @if ($isDeactivatedView)
             <a href="{{ route('gym.members.index') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">&larr; Back to active members</a>
@@ -97,7 +113,7 @@
                                     <input id="select-{{ $member->id }}" type="checkbox" name="ids[]" value="{{ $member->id }}" form="bulk-form" data-select-row class="size-4 rounded border-slate-300 accent-indigo-600">
                                 </td>
                                 <td class="px-3 py-3">
-                                    <a href="{{ route('gym.enquiries.follow-ups.index', $member) }}" class="font-medium text-slate-900 hover:text-indigo-600">{{ $member->customer_name }}</a>
+                                    <a href="{{ route('gym.members.show', $member) }}" class="font-medium text-slate-900 hover:text-indigo-600">{{ $member->customer_name }}</a>
                                     <p class="text-xs whitespace-nowrap text-slate-500">{{ $member->contact_number ?? 'Number not shared' }}</p>
                                     <div class="mt-1 flex flex-wrap items-center gap-1.5">
                                         <x-admin.status-badge :status="$subscriptionTone[$subscriptionStatus]">{{ $subscriptionStatus }}</x-admin.status-badge>
@@ -136,7 +152,7 @@
                         <div class="flex min-w-0 flex-1 flex-col gap-2">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <a href="{{ route('gym.enquiries.follow-ups.index', $member) }}" class="block truncate font-medium text-slate-900">{{ $member->customer_name }}</a>
+                                    <a href="{{ route('gym.members.show', $member) }}" class="block truncate font-medium text-slate-900">{{ $member->customer_name }}</a>
                                     <p class="text-xs text-slate-500">{{ $member->contact_number ?? 'Number not shared' }}</p>
                                     <x-admin.copy-code :code="$member->code" class="mt-1" />
                                 </div>

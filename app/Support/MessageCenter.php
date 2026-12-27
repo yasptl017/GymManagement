@@ -6,6 +6,7 @@ use App\Jobs\SendLoggedMessage;
 use App\Models\Enquiry;
 use App\Models\Gym;
 use App\Models\MessageLog;
+use App\Models\MessagingAccount;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -24,7 +25,7 @@ class MessageCenter
     public const array STATUSES = ['QUEUED' => 'Queued', 'SENT' => 'Sent', 'FAILED' => 'Failed'];
 
     /** @var array<string, string> */
-    public const array SOURCES = ['BULK' => 'Bulk Message', 'TEST' => 'Test Message', 'RESEND' => 'Resent'];
+    public const array SOURCES = ['BULK' => 'Bulk Message', 'TEST' => 'Test Message', 'RESEND' => 'Resent', 'PROFILE' => 'Member Profile', 'AUTOMATION' => 'Automatic Message', 'MANUAL' => 'Sent from a List'];
 
     /** The pause between two third-party WhatsApp messages, which keeps the linked number from being blocked. */
     public const int WHATSAPP_GAP_SECONDS = 20;
@@ -50,10 +51,55 @@ class MessageCenter
             $people = $gym->staff()->whereHas($relation)->with($relation)->get()
                 ->map(fn (User $user): array => ['enquiry_id' => null, 'branch_id' => null, 'phone' => (string) ($user->{$relation}->country_code.$user->{$relation}->mobile), 'name' => $user->name]);
         } else {
-            $people = NotificationAudience::query($group, null, $branchIds)->get(['id', 'branch_id', 'customer_first_name', 'customer_last_name', 'country_code', 'mobile'])
-                ->map(fn (Enquiry $client): array => ['enquiry_id' => $client->id, 'branch_id' => $client->branch_id, 'phone' => (string) ($client->country_code.$client->mobile), 'name' => $client->customer_name]);
+            return self::clientRecipients(NotificationAudience::query($group, null, $branchIds)->get(['id', 'branch_id', 'customer_first_name', 'customer_last_name', 'country_code', 'mobile']));
         }
 
+        return self::phoneable($people);
+    }
+
+    /**
+     * The phone numbers of the given clients, one entry per distinct number.
+     *
+     * @param  Collection<int, Enquiry>  $clients
+     * @return Collection<int, array{enquiry_id: ?int, branch_id: ?int, phone: string, name: string}>
+     */
+    public static function clientRecipients(Collection $clients): Collection
+    {
+        return self::phoneable($clients->map(fn (Enquiry $client): array => [
+            'enquiry_id' => $client->id, 'branch_id' => $client->branch_id, 'phone' => (string) ($client->country_code.$client->mobile), 'name' => $client->customer_name,
+        ]));
+    }
+
+    /**
+     * Whether the gym has saved its MSG91 key, so SMS can be sent.
+     */
+    public static function smsConfigured(Gym $gym): bool
+    {
+        $account = MessagingAccount::for($gym, 'msg91');
+
+        return $account->exists && $account->credential('auth_key') !== null;
+    }
+
+    /**
+     * Whether the gym has linked a WhatsApp number (UltraMsg) to send from.
+     */
+    public static function whatsappConnected(Gym $gym): bool
+    {
+        $account = MessagingAccount::for($gym, 'ultramsg');
+
+        return $account->exists && $account->credential('token') !== null && filled($account->setting('instance_id'));
+    }
+
+    /**
+     * Normalized, valid and distinct phone numbers.
+     *
+     * @template TPerson of array{enquiry_id: ?int, branch_id: ?int, phone: string, name: string}
+     *
+     * @param  Collection<int, TPerson>  $people
+     * @return Collection<int, TPerson>
+     */
+    private static function phoneable(Collection $people): Collection
+    {
         return $people->map(fn (array $person): array => [...$person, 'phone' => WhatsappCloudApi::normalizePhone($person['phone'])])
             ->filter(fn (array $person): bool => strlen($person['phone']) >= 10 && strlen($person['phone']) <= 15)
             ->unique('phone')->values();
@@ -83,6 +129,31 @@ class MessageCenter
         self::dispatch($logs, $channel);
 
         return $batch;
+    }
+
+    /**
+     * Queue automatic messages, each with its own text or template values and the key that keeps it from going twice.
+     *
+     * @param  Collection<int, array{enquiry_id: int, branch_id: int, phone: string, name: string, automation_key: string, body: ?string, payload: array<string, mixed>}>  $messages
+     */
+    public static function queueAutomatic(Gym $gym, string $channel, Collection $messages): int
+    {
+        $batch = (string) Str::uuid();
+        $logs = DB::transaction(fn (): Collection => self::phoneable($messages)->map(function (array $message) use ($gym, $channel, $batch): MessageLog {
+            $log = $gym->messageLogs()->make([
+                'branch_id' => $message['branch_id'], 'enquiry_id' => $message['enquiry_id'], 'channel' => $channel,
+                'provider' => $channel === 'sms' ? 'msg91' : 'ultramsg', 'source' => 'AUTOMATION', 'batch' => $batch,
+                'recipient' => $message['phone'], 'recipient_name' => $message['name'], 'body' => $message['body'], 'payload' => $message['payload'],
+                'status' => 'QUEUED', 'credits' => $channel === 'sms' ? 1 : 0,
+            ]);
+            $log->automation_key = $message['automation_key'];
+            $log->save();
+
+            return $log;
+        }));
+        self::dispatch($logs, $channel);
+
+        return $logs->count();
     }
 
     /** @var array<string, list<string>> */

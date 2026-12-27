@@ -198,13 +198,6 @@ class StoreQuickBillingRequest extends StoreQuickMemberRequest
             return Carbon::parse($this->validated('end_date'));
         }
 
-        $plan = $this->plan();
-        $start = Carbon::parse($this->validated('start_date'));
-
-        return match ($plan->tenure_unit) {
-            'day' => $start->copy()->addDays(max(1, $plan->tenure) - 1),
-            'year' => $start->copy()->addYearsNoOverflow($plan->tenure)->subDay(),
-            default => $start->copy()->addMonthsNoOverflow($plan->tenure)->subDay(),
-        };
+        return $this->plan()->endsOn(Carbon::parse($this->validated('start_date')));
     }
 }

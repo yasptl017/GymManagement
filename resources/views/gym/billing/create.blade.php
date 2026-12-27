@@ -37,6 +37,10 @@
         </div>
     @endif
 
+    @if ($planNotice ?? null)
+        <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800" role="status">{{ $planNotice }}</div>
+    @endif
+
     <form method="POST" action="{{ route('gym.billing.store') }}" class="flex flex-col gap-6" autocomplete="off" novalidate>
         @csrf
 
@@ -80,7 +84,7 @@
         </div>
 
         <x-form.section title="Assign Membership" description="Select the membership plan you want to assign. Leave the price and end date empty to use the plan's own." icon="credit-card">
-            <x-form.select name="membership_plan_id" label="Select Membership" :options="$planOptions" placeholder="Select Membership" required class="sm:col-span-2" />
+            <x-form.select name="membership_plan_id" label="Select Membership" :options="$planOptions" :value="$values['membership_plan_id'] ?? null" placeholder="Select Membership" required class="sm:col-span-2" />
             <x-form.input name="start_date" label="Start Date" type="date" :value="$values['start_date']" required />
             <x-form.input name="end_date" label="End Date" type="date" hint="Worked out from the plan's tenure when left empty." />
             <x-form.input name="selling_price" label="Selling Price (₹)" type="number" step="0.01" min="0" hint="Defaults to the plan's price." />

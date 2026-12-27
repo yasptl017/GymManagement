@@ -13,7 +13,7 @@
         <a href="{{ route('gym.branches.analysis') }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50">
             <x-admin.icon name="chart" class="size-4" /> Branch Analysis
         </a>
-        <a href="#" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-500">
+        <a href="{{ route('gym.fitness-center.centers.create') }}" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-500">
             <x-admin.icon name="plus" class="size-4" /> Add branch
         </a>
         </div>

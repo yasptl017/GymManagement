@@ -172,7 +172,7 @@
                             <tr class="hover:bg-slate-50">
                                 <td class="px-4 py-3">
                                     <label class="sr-only" for="select-{{ $followUp->id }}">Select follow up for {{ $enquiry->customer_name }}</label>
-                                    <input id="select-{{ $followUp->id }}" type="checkbox" name="ids[]" value="{{ $followUp->id }}" form="bulk-form" data-select-row class="size-4 rounded border-slate-300 accent-indigo-600">
+                                    <input id="select-{{ $followUp->id }}" type="checkbox" name="ids[]" value="{{ $followUp->id }}" form="bulk-form" data-select-row data-client-id="{{ $followUp->enquiry_id }}" class="size-4 rounded border-slate-300 accent-indigo-600">
                                 </td>
                                 <td class="px-3 py-3">
                                     <a href="{{ route('gym.enquiries.follow-ups.index', $enquiry) }}" class="font-medium text-slate-900 hover:text-indigo-600">{{ $enquiry->customer_name }}</a>
@@ -223,7 +223,7 @@
                     <li class="flex gap-3 p-4">
                         <div class="pt-0.5">
                             <label class="sr-only" for="select-card-{{ $followUp->id }}">Select follow up for {{ $enquiry->customer_name }}</label>
-                            <input id="select-card-{{ $followUp->id }}" type="checkbox" name="ids[]" value="{{ $followUp->id }}" form="bulk-form" data-select-row class="size-4 rounded border-slate-300 accent-indigo-600">
+                            <input id="select-card-{{ $followUp->id }}" type="checkbox" name="ids[]" value="{{ $followUp->id }}" form="bulk-form" data-select-row data-client-id="{{ $followUp->enquiry_id }}" class="size-4 rounded border-slate-300 accent-indigo-600">
                         </div>
                         <div class="flex min-w-0 flex-1 flex-col gap-2">
                             <div class="min-w-0">

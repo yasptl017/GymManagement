@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -37,7 +38,7 @@ class Enquiry extends Model
     /**
      * @var list<string>
      */
-    protected $hidden = ['aadhaar_number', 'pan_number', 'signature_path'];
+    protected $hidden = ['aadhaar_number', 'pan_number', 'signature_path', 'medical_history', 'photo_path'];
 
     /**
      * Get the attributes that should be cast.
@@ -55,6 +56,9 @@ class Enquiry extends Model
             'pan_number' => 'encrypted',
             'deactivated_at' => 'datetime',
             'signed_at' => 'datetime',
+            'medical_history' => 'encrypted:array',
+            'emergency_contact' => 'array',
+            'workout_assignment' => 'array',
         ];
     }
 
@@ -332,5 +336,32 @@ class Enquiry extends Model
     public function measurements(): HasMany
     {
         return $this->hasMany(ClientMeasurement::class);
+    }
+
+    /**
+     * @return HasMany<ClientDocument, $this>
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(ClientDocument::class);
+    }
+
+    /**
+     * @return HasMany<MemberFeedback, $this>
+     */
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(MemberFeedback::class);
+    }
+
+    /**
+     * Challenges the member takes part in, with the team they joined.
+     *
+     * @return BelongsToMany<CatalogItem, $this>
+     */
+    public function challenges(): BelongsToMany
+    {
+        return $this->belongsToMany(CatalogItem::class, 'challenge_participants', 'enquiry_id', 'challenge_id')
+            ->withPivot(['team_id', 'added_by'])->withTimestamps();
     }
 }

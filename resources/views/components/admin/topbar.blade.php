@@ -48,22 +48,36 @@
             <div class="relative" data-dropdown>
                 <button type="button" data-dropdown-trigger aria-expanded="false" aria-haspopup="true" class="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Notifications">
                     <x-admin.icon name="bell" />
-                    <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+                    @if ($panel['unread'] > 0)
+                        <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+                    @endif
                 </button>
                 <div data-dropdown-menu class="absolute right-0 mt-2 hidden w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border border-slate-200 bg-white shadow-lg">
                     <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                         <p class="text-sm font-semibold text-slate-900">Notifications</p>
-                        <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">{{ count($panel['notifications']) }} new</span>
+                        <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">{{ $panel['unread'] }} new</span>
                     </div>
-                    <ul class="divide-y divide-slate-100">
-                        @foreach ($panel['notifications'] as $notification)
-                            <li class="px-4 py-3">
-                                <p class="text-sm text-slate-700"><span class="font-medium text-slate-900">{{ $notification['title'] }}</span> {{ $notification['body'] }}</p>
-                                <p class="mt-0.5 text-xs text-slate-400">{{ $notification['time'] }}</p>
+                    <ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+                        @forelse ($panel['notifications'] as $notification)
+                            <li>
+                                <a href="{{ $notification['url'] ?? $panel['notifications_link']['url'] }}" class="block px-4 py-3 hover:bg-slate-50">
+                                    <p class="text-sm text-slate-700"><span class="font-medium text-slate-900">{{ $notification['title'] }}</span> {{ $notification['body'] }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-400">{{ $notification['time'] }}</p>
+                                </a>
                             </li>
-                        @endforeach
+                        @empty
+                            <li class="px-4 py-6 text-center text-sm text-slate-500">You are all caught up.</li>
+                        @endforelse
                     </ul>
-                    <a href="{{ $panel['notifications_link']['url'] }}" class="block border-t border-slate-100 px-4 py-2.5 text-center text-sm font-medium text-indigo-600 hover:bg-slate-50">{{ $panel['notifications_link']['label'] }}</a>
+                    <div class="flex border-t border-slate-100">
+                        @isset($panel['mark_read'])
+                            <form method="POST" action="{{ $panel['mark_read'] }}" class="flex-1 border-r border-slate-100">
+                                @csrf
+                                <button type="submit" class="w-full px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Mark All as Read</button>
+                            </form>
+                        @endisset
+                        <a href="{{ $panel['notifications_link']['url'] }}" class="flex-1 px-4 py-2.5 text-center text-sm font-medium text-indigo-600 hover:bg-slate-50">{{ $panel['notifications_link']['label'] }}</a>
+                    </div>
                 </div>
             </div>
 
@@ -82,17 +96,15 @@
                         <p class="text-sm font-semibold text-slate-900">{{ $admin->name }}</p>
                         <p class="truncate text-xs text-slate-500">{{ $admin->email }}</p>
                     </div>
-                    <div class="flex flex-col py-1">
-                        <a href="#" class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
-                            <x-admin.icon name="user" class="size-4 text-slate-400" /> My Profile
-                        </a>
-                        <a href="#" class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
-                            <x-admin.icon name="settings" class="size-4 text-slate-400" /> Account Settings
-                        </a>
-                        <a href="#" class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
-                            <x-admin.icon name="credit-card" class="size-4 text-slate-400" /> Billing
-                        </a>
-                    </div>
+                    @if ($panel['account_links'] !== [])
+                        <div class="flex flex-col py-1">
+                            @foreach ($panel['account_links'] as $link)
+                                <a href="{{ $link['url'] }}" class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
+                                    <x-admin.icon :name="$link['icon']" class="size-4 text-slate-400" /> {{ $link['label'] }}
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
                     <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100 pt-1">
                         @csrf
                         <button type="submit" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm text-rose-600 hover:bg-rose-50">

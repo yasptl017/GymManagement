@@ -17,7 +17,7 @@ class BiometricDevice extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['storage_types' => 'array', 'expiry_rule' => 'boolean'];
+        return ['storage_types' => 'array', 'expiry_rule' => 'boolean', 'last_seen_at' => 'datetime', 'last_log_stamp' => 'integer'];
     }
 
     /** @return BelongsTo<Branch, $this> */

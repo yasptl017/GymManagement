@@ -187,34 +187,7 @@
     </section>
 
     {{-- SMS and app notifications: no provider is connected yet. --}}
-    @foreach (['sms-dialog' => ['Send SMS', 'SMS Body', 'The SMS is sent only to numbers that are not on DND. Keep it short.'], 'notification-dialog' => ['Send Notification', 'Notification Body', 'Members get the notification only if they have installed your app.']] as $dialogId => [$dialogTitle, $bodyLabel, $dialogHint])
-        <dialog id="{{ $dialogId }}" class="m-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm">
-            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-                <h2 class="text-base font-semibold text-slate-900">{{ $dialogTitle }}</h2>
-                <button type="button" data-dialog-close class="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close">
-                    <x-admin.icon name="x" />
-                </button>
-            </div>
-            <div class="flex flex-col gap-4 p-5">
-                <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{{ $dialogTitle }} is not connected yet. Use Send Birthday Wishes for WhatsApp in the meantime.</p>
-                @if ($dialogId === 'notification-dialog')
-                    <div class="flex flex-col gap-1.5">
-                        <label for="notification_title" class="text-sm font-medium text-slate-700">Notification title</label>
-                        <input id="notification_title" type="text" maxlength="60" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" placeholder="Short and clear">
-                    </div>
-                @endif
-                <div class="flex flex-col gap-1.5">
-                    <label for="{{ $dialogId }}-body" class="text-sm font-medium text-slate-700">{{ $bodyLabel }}</label>
-                    <textarea id="{{ $dialogId }}-body" rows="4" maxlength="160" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"></textarea>
-                    <p class="text-xs text-slate-500">{{ $dialogHint }} Up to 160 characters.</p>
-                </div>
-            </div>
-            <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
-                <button type="button" data-dialog-close class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-                <button type="button" disabled class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{{ $dialogTitle }}</button>
-            </div>
-        </dialog>
-    @endforeach
+    @include('gym.enquiries.partials.message-dialogs')
 
     @include('gym.enquiries.partials.follow-up-dialog')
     @include('gym.enquiries.partials.whatsapp-dialog')

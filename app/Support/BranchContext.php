@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\UserRole;
 use App\Models\Branch;
+use App\Models\Enquiry;
 use App\Models\Gym;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -69,6 +70,14 @@ class BranchContext
         }
 
         return $this->branches = $query?->get() ?? collect();
+    }
+
+    /**
+     * Stop with a 404 unless the client belongs to one of the branches the user works with.
+     */
+    public function ensureClient(Enquiry $client): void
+    {
+        abort_unless($this->branches()->contains('id', $client->branch_id), 404);
     }
 
     /**

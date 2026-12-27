@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\MembershipPlanOptions;
+use Carbon\CarbonInterface;
 use Database\Factories\MembershipPlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class MembershipPlan extends Model
@@ -93,6 +95,20 @@ class MembershipPlan extends Model
     protected function totalPrice(): Attribute
     {
         return Attribute::get(fn (): string => $this->discounted_price ?? $this->price);
+    }
+
+    /**
+     * The last day of a membership of this plan that starts on the given day.
+     */
+    public function endsOn(CarbonInterface $start): Carbon
+    {
+        $start = Carbon::instance($start)->startOfDay();
+
+        return match ($this->tenure_unit) {
+            'day' => $start->copy()->addDays(max(1, $this->tenure) - 1),
+            'year' => $start->copy()->addYearsNoOverflow($this->tenure)->subDay(),
+            default => $start->copy()->addMonthsNoOverflow($this->tenure)->subDay(),
+        };
     }
 
     /**

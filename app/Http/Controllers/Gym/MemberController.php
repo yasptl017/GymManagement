@@ -7,6 +7,7 @@ use App\Http\Requests\Gym\ListClientsRequest;
 use App\Http\Requests\Gym\StoreMemberRequest;
 use App\Http\Requests\Gym\StoreQuickMemberRequest;
 use App\Models\Enquiry;
+use App\Models\MemberImportError;
 use App\Support\BranchContext;
 use App\Support\ClientFilter;
 use App\Support\Csv;
@@ -41,7 +42,11 @@ class MemberController extends Controller
         return view('gym.members.index', [
             'members' => $members,
             'filter' => $filter,
-            'totalMembers' => Enquiry::query()->whereIn('branch_id', $branchContext->inScope()->pluck('id'))->active()->members()->count(),
+            'totalMembers' => $this->scopedMembers($branchContext)->count(),
+            'statusCounts' => collect(ClientFilter::MEMBER_STATUSES)
+                ->map(fn (string $label, string $status): int => ClientFilter::whereMemberStatus($this->scopedMembers($branchContext), $status)->count())
+                ->all(),
+            'importErrorCount' => MemberImportError::query()->whereIn('branch_id', $branchContext->inScope()->pluck('id'))->count(),
             'employees' => $branchContext->employees(),
             'trainers' => $branchContext->trainers(),
             'selectedBranch' => $branchContext->selected(),
@@ -201,5 +206,15 @@ class MemberController extends Controller
             'employees' => $branchContext->employees(),
             'trainers' => $branchContext->trainers(),
         ];
+    }
+
+    /**
+     * Active members of the branches in scope.
+     *
+     * @return Builder<Enquiry>
+     */
+    private function scopedMembers(BranchContext $branchContext): Builder
+    {
+        return Enquiry::query()->whereIn('branch_id', $branchContext->inScope()->pluck('id'))->active()->members();
     }
 }

@@ -109,17 +109,28 @@ class ClientFilter
                 ? $query->whereNull('batch_id')
                 : $query->where('batch_id', $value))
             ->when($this->get('client_type'), fn (Builder $query, string $value) => $value === 'member' ? $query->members() : $query->prospects())
-            ->when($this->get('member_status'), fn (Builder $query, string $value) => match ($value) {
-                'live' => $query->whereHas('subscriptions', fn (Builder $query) => $query->active()),
-                'pending' => $query->whereHas('subscriptions', fn (Builder $query) => $query->pending()),
-                'inactive' => $query->whereHas('subscriptions')
-                    ->whereDoesntHave('subscriptions', fn (Builder $query) => $query->where(fn (Builder $query) => $query->active()->orWhere(fn (Builder $query) => $query->pending()))),
-                default => $query->whereDoesntHave('subscriptions'),
-            })
+            ->when($this->get('member_status'), fn (Builder $query, string $value) => self::whereMemberStatus($query, $value))
             ->when($this->get('service'), fn (Builder $query, string $value) => $query->whereHas(
                 'subscriptions',
                 fn (Builder $query) => $query->whereHas('membershipPlan', fn (Builder $plan) => $plan->whereJsonContains('categories', $value)),
             ));
+    }
+
+    /**
+     * Limit members to one of the MEMBER_STATUSES by their subscriptions.
+     *
+     * @param  Builder<Enquiry>  $query
+     * @return Builder<Enquiry>
+     */
+    public static function whereMemberStatus(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            'live' => $query->whereHas('subscriptions', fn (Builder $query) => $query->active()),
+            'pending' => $query->whereHas('subscriptions', fn (Builder $query) => $query->pending()),
+            'inactive' => $query->whereHas('subscriptions')
+                ->whereDoesntHave('subscriptions', fn (Builder $query) => $query->where(fn (Builder $query) => $query->active()->orWhere(fn (Builder $query) => $query->pending()))),
+            default => $query->whereDoesntHave('subscriptions'),
+        };
     }
 
     /**

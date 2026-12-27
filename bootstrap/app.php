@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->trimStrings(except: ['smtp_password', 'vendor_auth_api_key']);
+        $middleware->validateCsrfTokens(except: ['iclock/*']);
 
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('home'));

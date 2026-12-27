@@ -9,6 +9,9 @@
     </button>
 
     <div data-dropdown-menu data-dropdown-fixed class="z-50 hidden w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-lg">
+        <a href="{{ route('gym.members.show', $client) }}" class="{{ $itemClass }}">
+            <x-admin.icon name="eye" class="size-4 text-slate-400" /> View
+        </a>
         <button type="button" class="{{ $itemClass }}" data-follow-up-for="{{ route('gym.enquiries.follow-ups.store', $client) }}" data-follow-up-id="{{ $client->id }}" data-follow-up-name="{{ $client->customer_name }}">
             <x-admin.icon name="clock" class="size-4 text-slate-400" /> Schedule Follow Up
         </button>

@@ -210,7 +210,8 @@ class StaffAccess
             'branches' => $this->has('fitness_center.view'),
             'qr-codes' => $this->has('fitness_center.'.($action === 'update' ? 'edit' : 'view')),
             'check-ins' => $this->has('members.view'),
-            'help' => true,
+            'client-messages' => $this->has('members.view') || $this->has('enquiries.view'),
+            'help', 'alerts', 'profile' => true,
             default => false,
         };
     }

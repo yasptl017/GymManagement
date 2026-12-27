@@ -13,6 +13,13 @@ use Illuminate\Support\Collection;
 class NotificationAudience
 {
     /**
+     * Audiences of notifications sent to chosen clients: one member from their profile, or the rows picked on a listing.
+     *
+     * @var array<string, string>
+     */
+    public const array SINGLE_MEMBER_LABELS = ['single_member' => 'Single Member', 'selected_clients' => 'Selected Clients'];
+
+    /**
      * @var array<string, string>
      */
     public const array GROUPS = [

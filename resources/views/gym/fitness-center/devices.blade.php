@@ -12,6 +12,15 @@
         <a class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" href="{{ route('gym.fitness-center.settings.edit', 'extended-biometric-manager') }}">Extended Biometric Settings</a>
         <a class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" href="{{ route('gym.fitness-center.settings.edit', 'settings') }}#biometric">Basic Biometric Settings</a>
     </div>
+    <section class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-slate-700">
+        <h2 class="font-semibold text-slate-900">Connect a device</h2>
+        <p class="mt-1">On the device, open Comm. &rarr; Cloud Server Setting (ADMS) and enter the server below, then register its serial number here. Members are added to the device from their profile, check-ins arrive as they punch, and expired members are blocked every night on devices with the expiry rule on.</p>
+        <dl class="mt-2 grid gap-1 sm:grid-cols-[auto_1fr] sm:gap-x-4">
+            <dt class="text-slate-500">Server address</dt><dd class="font-mono">{{ request()->getHost() }}</dd>
+            <dt class="text-slate-500">Server port</dt><dd class="font-mono">{{ request()->getPort() }}</dd>
+            <dt class="text-slate-500">HTTPS</dt><dd>{{ request()->isSecure() ? 'On' : 'Off' }}</dd>
+        </dl>
+    </section>
     <form method="GET" class="flex flex-wrap items-end gap-3">
         <x-form.input name="search" label="Search Devices" :value="request('search')" placeholder="Name or serial number" />
         <button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Search</button>
@@ -24,7 +33,7 @@
                 @forelse ($items as $item)
                     <tr>
                         <td class="p-4 font-medium">{{ $item->name }}<span class="block text-xs text-slate-500">{{ $item->serial_number }}</span></td>
-                        <td class="p-4">{{ $item->branch->name }}</td><td class="p-4">{{ str_replace('_', ' & ', ucfirst($item->device_type)) }}<span class="block text-xs text-slate-500">{{ implode(', ', $item->storage_types) }}</span></td><td class="p-4 text-slate-500">Not configured</td>
+                        <td class="p-4">{{ $item->branch->name }}</td><td class="p-4">{{ str_replace('_', ' & ', ucfirst($item->device_type)) }}<span class="block text-xs text-slate-500">{{ implode(', ', $item->storage_types) }}</span></td><td class="p-4">@if ($item->last_seen_at)<span @class(['font-medium', 'text-emerald-700' => $item->last_seen_at->gt(now()->subMinutes(5)), 'text-slate-600' => $item->last_seen_at->lte(now()->subMinutes(5))])>{{ $item->last_seen_at->gt(now()->subMinutes(5)) ? 'Online' : 'Offline' }}</span><span class="block text-xs text-slate-500">Last seen {{ $item->last_seen_at->diffForHumans() }}</span>@else<span class="text-slate-500">Never connected</span>@endif</td>
                         <td class="p-4"><div class="flex items-center gap-3">
                             <a class="font-medium text-indigo-600" href="{{ route('gym.fitness-center.devices.index', ['edit' => $item->id]) }}#editor">Edit</a>
                             <form method="POST" action="{{ route('gym.fitness-center.devices.destroy', $item) }}" data-center-delete>@csrf @method('DELETE')<button class="text-rose-600">Delete</button></form>
