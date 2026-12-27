@@ -3,7 +3,7 @@
 <x-form.input name="from" label="From" type="date" :value="$from->toDateString()" class="w-40" />
 <x-form.input name="to" label="To" type="date" :value="$to->toDateString()" class="w-40" />
 <x-form.select name="plan" label="Plan" :options="$plansList->all()" :value="$filters['plan'] ?? null" placeholder="All Plans" class="w-44" />
-<x-form.select name="service" label="Service" :options="\App\Support\MembershipPlanOptions::categories()" :value="$filters['service'] ?? null" placeholder="All Services" class="w-44" />
+<x-form.select name="service" label="Service" :options="\App\Support\MembershipPlanOptions::offered()" :value="$filters['service'] ?? null" placeholder="All Services" class="w-44" />
 <x-form.select name="created_by" label="Created By" :options="$employeeOptions" :value="$filters['created_by'] ?? null" placeholder="All Staff" class="w-44" />
 <x-form.select name="payment_mode" label="Payment Mode" :options="\App\Support\AccountOptions::PAYMENT_MODES" :value="$filters['payment_mode'] ?? null" placeholder="All Modes" class="w-40" />
 <x-form.select name="bill_status" label="Status" :options="['paid' => 'Paid', 'cancel' => 'Cancel']" :value="$filters['bill_status'] ?? null" placeholder="All" class="w-32" />

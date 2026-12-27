@@ -57,6 +57,34 @@ test('members are filtered by members status and service', function () {
         ->and($ids(['service' => 'personal_training']))->toBe([$personalTraining->id]);
 });
 
+test('members are filtered by plan, age, level and the reference member segments', function () {
+    $plan = MembershipPlan::factory()->for($this->gym)->create();
+    $renewed = Enquiry::factory()->for($this->branch)->create(['date_of_birth' => '2000-01-10', 'fitness_level' => 2, 'enquiry_date' => '2025-06-01']);
+    Subscription::factory()->for($this->branch)->for($renewed, 'member')->create(['membership_plan_id' => $plan->id, 'is_renewal' => true, 'invoice_date' => '2026-11-02']);
+    MemberAttendance::factory()->create(['enquiry_id' => $renewed->id, 'branch_id' => $this->branch->id, 'checked_in_at' => '2026-12-20 07:00']);
+    $joined = Enquiry::factory()->for($this->branch)->create(['date_of_birth' => '1980-03-01', 'fitness_level' => 1, 'enquiry_date' => '2026-12-05']);
+    Subscription::factory()->for($this->branch)->for($joined, 'member')->create(['is_renewal' => false, 'invoice_date' => '2026-12-05', 'is_bounced' => true]);
+
+    $this->actingAs($this->owner);
+    $ids = fn (array $query): array => $this->get(route('gym.members.index', $query))->assertOk()->viewData('members')->pluck('id')->all();
+
+    expect($ids(['plan' => $plan->id]))->toBe([$renewed->id])
+        ->and($ids(['age_band' => '25-34']))->toBe([$renewed->id])
+        ->and($ids(['age_band' => '45-54']))->toBe([$joined->id])
+        ->and($ids(['level' => '1']))->toBe([$joined->id])
+        ->and($ids(['segment' => 'new_members']))->toBe([$joined->id])
+        ->and($ids(['segment' => 'new_enquiries']))->toBe([$joined->id])
+        ->and($ids(['segment' => 'never_checked_in']))->toBe([$joined->id])
+        ->and($ids(['segment' => 'retained']))->toBe([$renewed->id])
+        ->and($ids(['segment' => 'bounced']))->toBe([$joined->id]);
+});
+
+test('a plan from another gym is not accepted as a members filter', function () {
+    $foreignPlan = MembershipPlan::factory()->create();
+
+    $this->actingAs($this->owner)->get(route('gym.members.index', ['plan' => $foreignPlan->id]))->assertSessionHasErrors('plan');
+});
+
 test('the members csv holds the filtered members and needs the my members csv permission', function () {
     Enquiry::factory()->for($this->branch)->create(['customer_first_name' => 'Exported', 'mobile' => '9876500011', 'status' => 'converted']);
     Enquiry::factory()->for($this->branch)->create(['customer_first_name' => 'Skipped', 'mobile' => '9876500022', 'status' => 'converted']);

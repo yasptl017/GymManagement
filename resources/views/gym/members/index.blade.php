@@ -63,7 +63,7 @@
     <section class="rounded-xl border border-slate-200 bg-white">
         @include('gym.members.partials.client-filters', [
             'route' => 'gym.members.index',
-            'fields' => ['source_promotion', 'gender', 'convertibility', 'client_rep', 'assigned_trainer', 'member_status', 'service'],
+            'fields' => ['source_promotion', 'gender', 'convertibility', 'client_rep', 'assigned_trainer', 'member_status', 'service', 'plan', 'age_band', 'level', 'segment'],
         ])
 
         {{-- Bulk actions --}}
@@ -71,6 +71,9 @@
             @csrf
             <input type="hidden" name="subject" value="member">
             <span class="mr-auto text-sm text-slate-500"><span data-selected-count>0</span> selected</span>
+            <button type="button" data-whatsapp-open data-requires-selection disabled class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"><x-admin.icon name="chat" class="size-4" /> Send Customized WhatsApp</button>
+            <button type="button" data-dialog-open="sms-dialog" data-requires-selection disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Send SMS</button>
+            <button type="button" data-dialog-open="notification-dialog" data-requires-selection disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Send Notification</button>
             @if ($isDeactivatedView)
                 <button type="submit" name="action" value="reactivate" data-requires-selection data-confirm="Are you sure you want to activate the selected members?" disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Activate</button>
             @else
@@ -184,4 +187,6 @@
     </section>
 
     @include('gym.enquiries.partials.follow-up-dialog')
+    @include('gym.enquiries.partials.message-dialogs')
+    @include('gym.enquiries.partials.whatsapp-dialog')
 </x-layouts.admin>

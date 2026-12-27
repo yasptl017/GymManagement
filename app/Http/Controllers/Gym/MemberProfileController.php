@@ -18,6 +18,7 @@ use App\Support\MessageCenter;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -48,13 +49,21 @@ class MemberProfileController extends Controller
         $planIds = array_filter([$assignment['workout_plan_id'] ?? null, $assignment['diet_plan_id'] ?? null]);
         $challengeIds = CatalogItem::query()->ofKind('challenges')->where(fn ($query) => $query->whereNull('branch_id')->orWhereIn('branch_id', $gym->branches()->pluck('id')))->pluck('id');
 
+        $attendanceFilter = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
+        $visits = fn () => $member->attendances()
+            ->when($attendanceFilter['from'] ?? null, fn ($query, string $from) => $query->where('checked_in_at', '>=', $from))
+            ->when($attendanceFilter['to'] ?? null, fn ($query, string $to) => $query->where('checked_in_at', '<', Carbon::parse($to)->addDay()));
+
         return view('gym.members.show', [
             'member' => $member,
             'tab' => $tab,
             'subscriptions' => $subscriptions,
             'balance' => round($open->sum(fn (Subscription $subscription): float => max(0, (float) $subscription->total_price - (float) $subscription->paid_amount)), 2),
             'openVisit' => $member->attendances()->whereDate('checked_in_at', today())->whereNull('checked_out_at')->latest('checked_in_at')->first(),
-            'attendances' => $tab === 'attendance' ? $member->attendances()->with('branch:id,name')->latest('checked_in_at')->paginate(20, pageName: 'visits')->withQueryString() : null,
+            'attendances' => $tab === 'attendance' ? $visits()->with('branch:id,name')->latest('checked_in_at')->paginate(20, pageName: 'visits')->withQueryString() : null,
+            'attendanceFilter' => $attendanceFilter,
+            'uniqueVisitDays' => $tab === 'attendance' ? (int) $visits()->toBase()->selectRaw('count(distinct date(checked_in_at)) as days')->value('days') : 0,
+            'filteredVisitCount' => $tab === 'attendance' ? $visits()->count() : 0,
             'visitCount' => $member->attendances()->count(),
             'followUps' => $tab === 'follow-ups' ? $member->followUps()->with(['assignee', 'creator'])->latest()->latest('id')->get() : collect(),
             'documents' => $tab === 'documents' ? $member->documents()->with('uploader:id,name')->latest()->get() : collect(),

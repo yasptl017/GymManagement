@@ -32,13 +32,26 @@ class ClientFilter
     public const array CLIENT_TYPES = ['enquiry' => 'Enquiry', 'member' => 'Member'];
 
     /**
+     * Member Status checkboxes of the reference filter panel that pick a segment of clients.
+     *
+     * @var array<string, string>
+     */
+    public const array SEGMENTS = [
+        'new_members' => 'New Members (this month)',
+        'new_enquiries' => 'New Inquiries (this month)',
+        'never_checked_in' => 'Never Checked-In',
+        'retained' => 'Members Retained',
+        'bounced' => 'Bounced Members',
+    ];
+
+    /**
      * Filter-panel fields, in the order their chips are shown.
      *
      * @var list<string>
      */
     public const array PANEL_FIELDS = [
         'source_promotion', 'gender', 'employment_status', 'convertibility', 'client_rep', 'assigned_trainer',
-        'member_status', 'service', 'client_type', 'batch',
+        'member_status', 'service', 'client_type', 'batch', 'plan', 'age_band', 'level', 'segment',
     ];
 
     /**
@@ -113,7 +126,33 @@ class ClientFilter
             ->when($this->get('service'), fn (Builder $query, string $value) => $query->whereHas(
                 'subscriptions',
                 fn (Builder $query) => $query->whereHas('membershipPlan', fn (Builder $plan) => $plan->whereJsonContains('categories', $value)),
-            ));
+            ))
+            ->when($this->get('plan'), fn (Builder $query, string $value) => $query->whereHas('subscriptions', fn (Builder $query) => $query->where('membership_plan_id', $value)))
+            ->when($this->get('level'), fn (Builder $query, string $value) => $query->where('fitness_level', (int) $value))
+            ->when($this->get('age_band'), function (Builder $query, string $band): void {
+                [$lower, $upper] = array_map('intval', explode('-', $band));
+                $query->whereDate('date_of_birth', '>', today()->subYears($upper + 1))->whereDate('date_of_birth', '<=', today()->subYears($lower));
+            })
+            ->when($this->get('segment'), fn (Builder $query, string $segment) => self::whereSegment($query, $segment));
+    }
+
+    /**
+     * Limit clients to one of the SEGMENTS.
+     *
+     * @param  Builder<Enquiry>  $query
+     * @return Builder<Enquiry>
+     */
+    public static function whereSegment(Builder $query, string $segment): Builder
+    {
+        $monthStart = today()->startOfMonth();
+
+        return match ($segment) {
+            'new_members' => $query->whereHas('subscriptions', fn (Builder $query) => $query->where('is_renewal', false)->whereDate('invoice_date', '>=', $monthStart)),
+            'new_enquiries' => $query->whereDate('enquiry_date', '>=', $monthStart),
+            'never_checked_in' => $query->whereHas('subscriptions')->whereDoesntHave('attendances'),
+            'retained' => $query->whereHas('subscriptions', fn (Builder $query) => $query->where('is_renewal', true)),
+            default => $query->whereHas('subscriptions', fn (Builder $query) => $query->where('is_bounced', true)),
+        };
     }
 
     /**

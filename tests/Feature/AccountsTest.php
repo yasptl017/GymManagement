@@ -225,3 +225,11 @@ test('vendors need a contact and note and expenses use the expense payment modes
     $this->get(route('gym.accounts.expenses.index', ['search' => 'Print House']))->assertOk()->assertSee('Window Banners');
     $this->get(route('gym.accounts.expenses.index', ['search' => 'Nobody']))->assertOk()->assertDontSee('Window Banners');
 });
+test('history registers filter bounced subscriptions and messaging registers offer bulk messages', function (): void {
+    $bounced = Subscription::factory()->create(['branch_id' => $this->branch->id, 'enquiry_id' => Enquiry::factory()->create(['branch_id' => $this->branch->id, 'customer_first_name' => 'BouncedBob'])->id, 'total_price' => 1000, 'is_bounced' => true]);
+    $url = fn (Subscription $subscription) => route('gym.accounts.subscriptions.transaction', $subscription);
+    $this->post($url($bounced), accountOperation('freeze', ['days' => 5]))->assertSessionHasNoErrors();
+    $this->post($url($this->subscription), accountOperation('freeze', ['days' => 5]))->assertSessionHasNoErrors();
+    $this->get(route('gym.accounts.registers.index', ['register' => 'freeze-register', 'bounced' => 1]))->assertOk()->assertSee('BouncedBob')->assertDontSee('AccountsAlice');
+    $this->get(route('gym.accounts.registers.index', 'balance-due-register'))->assertOk()->assertSee('Send Customized WhatsApp')->assertSee('data-client-id="'.$this->member->id.'"', false);
+});

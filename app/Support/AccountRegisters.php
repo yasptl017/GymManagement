@@ -62,6 +62,9 @@ class AccountRegisters
         if ($p = $this->filters['status'] ?? null) {
             $p === 'cancelled' ? $q->whereNotNull('cancelled_at') : $q->{$p}();
         }
+        if ($this->filters['bounced'] ?? false) {
+            $q->where('is_bounced', true);
+        }
         if ($service = $this->filters['service'] ?? null) {
             $q->whereHas('membershipPlan', fn (Builder $plan) => $plan->whereJsonContains('categories', $service));
         }

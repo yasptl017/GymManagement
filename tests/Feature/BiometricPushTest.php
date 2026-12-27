@@ -4,8 +4,10 @@ use App\Models\BiometricCommand;
 use App\Models\BiometricDevice;
 use App\Models\Branch;
 use App\Models\Enquiry;
+use App\Models\FitnessCenterSetting;
 use App\Models\Gym;
 use App\Models\MemberAttendance;
+use App\Models\MembershipPlan;
 use App\Models\Subscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -86,4 +88,32 @@ test('the daily sync blocks expired members and lets renewed members back in', f
     expect($this->member->fresh()->biometric_status)->toBe('expired')
         ->and($renewed->fresh()->biometric_status)->toBe('added')
         ->and(BiometricCommand::query()->where('enquiry_id', $this->member->id)->value('command'))->toBe("DATA DELETE USERINFO PIN={$this->member->id}");
+});
+
+test('extended biometric settings block a balance due, a frozen subscription and personal training only plans', function () {
+    $this->device->forceFill(['expiry_rule' => false])->save();
+    FitnessCenterSetting::factory()->create(['branch_id' => $this->branch->id, 'settings' => ['extended-biometric-manager' => ['block_expired' => true, 'block_balance' => true, 'block_frozen' => true, 'allow_pt' => false]]]);
+    $running = ['start_date' => '2026-12-01', 'end_date' => '2027-01-31'];
+    $owing = Enquiry::factory()->for($this->branch)->create(['biometric_status' => 'added']);
+    Subscription::factory()->for($this->branch)->for($owing, 'member')->create([...$running, 'total_price' => 2000, 'paid_amount' => 500]);
+    $frozen = Enquiry::factory()->for($this->branch)->create(['biometric_status' => 'added']);
+    Subscription::factory()->for($this->branch)->for($frozen, 'member')->create([...$running, 'total_price' => 2000, 'paid_amount' => 2000, 'account_data' => ['freezes' => [['from' => '2026-12-20', 'days' => 10]]]]);
+    $personalTraining = Enquiry::factory()->for($this->branch)->create(['biometric_status' => 'added']);
+    Subscription::factory()->for($this->branch)->for($personalTraining, 'member')->create([...$running, 'total_price' => 2000, 'paid_amount' => 2000, 'membership_plan_id' => MembershipPlan::factory()->for($this->gym)->personalTraining()->create()->id]);
+    $paidUp = Enquiry::factory()->for($this->branch)->create(['biometric_status' => 'added']);
+    Subscription::factory()->for($this->branch)->for($paidUp, 'member')->create([...$running, 'total_price' => 2000, 'paid_amount' => 2000]);
+
+    $this->artisan('app:sync-biometric-access')->assertSuccessful();
+
+    expect([$owing->fresh()->biometric_status, $frozen->fresh()->biometric_status, $personalTraining->fresh()->biometric_status, $paidUp->fresh()->biometric_status])
+        ->toBe(['expired', 'expired', 'expired', 'added']);
+});
+
+test('branches that enforce nothing leave members alone', function () {
+    $this->device->forceFill(['expiry_rule' => false])->save();
+    $this->member->forceFill(['biometric_status' => 'added'])->save();
+
+    $this->artisan('app:sync-biometric-access')->assertSuccessful();
+
+    expect($this->member->fresh()->biometric_status)->toBe('added');
 });

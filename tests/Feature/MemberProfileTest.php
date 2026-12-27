@@ -10,6 +10,7 @@ use App\Models\ClientDocument;
 use App\Models\ComboOffer;
 use App\Models\Enquiry;
 use App\Models\Gym;
+use App\Models\MemberAttendance;
 use App\Models\MembershipPlan;
 use App\Models\Subscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,11 +92,11 @@ test('the medical questionnaire and emergency contact are saved', function () {
 
 test('documents are uploaded, downloaded and deleted only through their own member', function () {
     $this->actingAs($this->owner)
-        ->post(route('gym.members.documents.store', $this->member), ['title' => 'Aadhaar', 'document' => UploadedFile::fake()->create('aadhaar.pdf', 200, 'application/pdf')])
+        ->post(route('gym.members.documents.store', $this->member), ['title' => 'Aadhaar', 'document_type' => 'aadhaar', 'document' => UploadedFile::fake()->create('aadhaar.pdf', 200, 'application/pdf')])
         ->assertRedirect(route('gym.members.show', [$this->member, 'tab' => 'documents']));
 
     $document = ClientDocument::query()->sole();
-    expect($document->enquiry_id)->toBe($this->member->id)->and($document->original_name)->toBe('aadhaar.pdf');
+    expect($document->enquiry_id)->toBe($this->member->id)->and($document->original_name)->toBe('aadhaar.pdf')->and($document->document_type)->toBe('aadhaar');
     Storage::disk('local')->assertExists($document->path);
 
     $this->get(route('gym.members.documents.show', [$this->member, $document]))->assertOk()->assertDownload('aadhaar.pdf');
@@ -107,7 +108,7 @@ test('documents are uploaded, downloaded and deleted only through their own memb
     expect(ClientDocument::query()->count())->toBe(0);
     Storage::disk('local')->assertMissing($document->path);
 
-    $this->post(route('gym.members.documents.store', $this->member), ['title' => 'Script', 'document' => UploadedFile::fake()->create('run.exe', 10)])
+    $this->post(route('gym.members.documents.store', $this->member), ['title' => 'Script', 'document_type' => 'kyc', 'document' => UploadedFile::fake()->create('run.exe', 10)])
         ->assertSessionHasErrors('document');
 });
 
@@ -228,4 +229,18 @@ test('quick billing opened for personal training lists only personal training pl
         ->assertSee(['Showing Personal Training plans.', 'PT 12 Sessions'])
         ->assertDontSee('Gym Only')
         ->assertViewHas('values', fn (array $values): bool => $values['membership_plan_id'] === $pt->id);
+});
+
+test('the attendance tab filters by date and counts total and unique check-ins', function () {
+    foreach (['2026-12-01 07:00', '2026-12-01 18:00', '2026-12-10 07:00', '2026-11-20 07:00'] as $time) {
+        MemberAttendance::factory()->create(['enquiry_id' => $this->member->id, 'branch_id' => $this->branch->id, 'checked_in_at' => $time, 'checked_out_at' => null]);
+    }
+
+    $this->actingAs($this->owner)
+        ->get(route('gym.members.show', [$this->member, 'tab' => 'attendance', 'from' => '2026-12-01', 'to' => '2026-12-31']))
+        ->assertOk()
+        ->assertViewHas('filteredVisitCount', 3)
+        ->assertViewHas('uniqueVisitDays', 2)
+        ->assertSee('Delete Attendance')
+        ->assertDontSee('Fri, Nov 20, 2026');
 });

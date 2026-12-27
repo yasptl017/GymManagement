@@ -113,6 +113,17 @@ test('a bulk SMS is queued once per member number and sent with each first name'
     $this->get(route('gym.sms.campaigns'))->assertOk()->assertSee('renew now');
 });
 
+test('a bulk SMS can go to mobile numbers typed in by hand', function () {
+    Queue::fake();
+    MessagingAccount::factory()->for($this->gym)->create();
+
+    $this->actingAs($this->owner)->post(route('gym.sms.bulk.send'), ['input_method' => 'manual', 'mobiles' => "9876543210, 9876543210\n9123456789\n12", 'template_id' => 'tmplBulk', 'body' => 'Hi', 'accept_terms' => '1'])
+        ->assertSessionHas('status', 'SMS queued for 2 numbers.');
+
+    expect(MessageLog::query()->pluck('recipient')->all())->toEqualCanonicalizing(['919876543210', '919123456789']);
+    $this->post(route('gym.sms.bulk.send'), ['input_method' => 'manual', 'mobiles' => '12', 'template_id' => 'tmplBulk', 'body' => 'Hi', 'accept_terms' => '1'])->assertSessionHasErrors('mobiles');
+});
+
 test('a bulk message needs the terms accepted, a known group and someone to send to', function () {
     MessagingAccount::factory()->for($this->gym)->create();
 

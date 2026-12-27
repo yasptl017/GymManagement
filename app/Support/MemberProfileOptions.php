@@ -71,6 +71,16 @@ class MemberProfileOptions
      *
      * @var array<string, string>
      */
+    /**
+     * Kinds of client document, as the reference panel lists them.
+     *
+     * @var array<string, string>
+     */
+    public const array DOCUMENT_TYPES = [
+        'pan' => 'PAN', 'aadhaar' => 'AADHAAR', 'voting' => 'VOTING', 'ration' => 'RATION', 'license' => 'LICENSE', 'medical' => 'MEDICAL',
+        'kyc' => 'KYC', 'passport' => 'PASSPORT', 'fitness' => 'CLIENT FITNESS DOCUMENTS', 'legal_id' => 'LEGAL ID',
+    ];
+
     public const array BIOMETRIC_STATUSES = ['added' => 'Biometric Added', 'blocked' => 'Biometric Blocked', 'expired' => 'Biometric Blocked (Membership Expired)'];
 
     /** Largest member photo, in kilobytes. */

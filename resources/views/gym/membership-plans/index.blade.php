@@ -16,6 +16,7 @@
             <p class="mt-1 text-sm text-slate-500">Plans you sell at all your branches, in the order they appear in the app.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+            <a href="{{ route('gym.membership-plans.import.create') }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50">Import</a>
             <a href="{{ route('gym.membership-plans.export', request()->query()) }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50">
                 <x-admin.icon name="document" class="size-4" /> Export CSV
             </a>
@@ -46,7 +47,7 @@
             <label for="category" class="sr-only">Category</label>
             <select id="category" name="category" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
                 <option value="">Select Category</option>
-                @foreach (MembershipPlanOptions::categories() as $value => $label)
+                @foreach (MembershipPlanOptions::offered() as $value => $label)
                     <option value="{{ $value }}" @selected(($filters['category'] ?? null) === $value)>{{ $label }}</option>
                 @endforeach
             </select>

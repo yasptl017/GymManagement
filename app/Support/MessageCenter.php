@@ -58,6 +58,28 @@ class MessageCenter
     }
 
     /**
+     * Mobile numbers typed in by hand (one per line or comma separated), as Manual Input sends to them.
+     *
+     * @return Collection<int, array{enquiry_id: ?int, branch_id: ?int, phone: string, name: string}>
+     */
+    public static function manualRecipients(string $numbers): Collection
+    {
+        return self::phoneable(collect(preg_split('/[\s,;]+/', $numbers, -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn (string $phone): array => ['enquiry_id' => null, 'branch_id' => null, 'phone' => $phone, 'name' => '']));
+    }
+
+    /**
+     * The groups a bulk message can go to, each with how many distinct numbers it reaches.
+     *
+     * @param  Collection<int, int>  $branchIds
+     * @return array<string, string>
+     */
+    public static function audiencesWithCounts(Gym $gym, Collection $branchIds): array
+    {
+        return collect(self::audiences())->map(fn (string $label, string $group): string => $label.' ('.self::recipients($gym, $group, $branchIds)->count().')')->all();
+    }
+
+    /**
      * The phone numbers of the given clients, one entry per distinct number.
      *
      * @param  Collection<int, Enquiry>  $clients

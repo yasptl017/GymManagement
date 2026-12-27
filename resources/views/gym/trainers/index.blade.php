@@ -7,6 +7,7 @@
     $checkInStatus = fn ($profile): ?string => isset($checkedIn[$profile->user_id])
         ? 'In the gym since '.\Illuminate\Support\Carbon::parse($checkedIn[$profile->user_id])->format('j M, g:i A')
         : null;
+    $migrateOptions = collect($trainers->items())->filter(fn ($profile) => $profile->isActive())->mapWithKeys(fn ($profile) => [$profile->user_id => $profile->user->name])->all();
 @endphp
 
 <x-layouts.admin title="My Trainers" :panel="\App\Support\AdminPanel::Gym">
@@ -77,6 +78,24 @@
             </button>
             <button type="submit" name="action" value="activate" data-requires-selection disabled class="{{ $buttonClass }} border-slate-300 text-slate-700 hover:bg-slate-50">Activate</button>
             <button type="submit" name="action" value="deactivate" data-requires-selection data-confirm="Are you sure you want to deactivate the selected trainers?" disabled class="{{ $buttonClass }} border-rose-200 text-rose-600 hover:bg-rose-50">Deactivate</button>
+            <button type="submit" name="action" value="star" data-requires-selection disabled class="{{ $buttonClass }} border-amber-200 text-amber-700 hover:bg-amber-50">Star Trainer</button>
+            <button type="submit" name="action" value="unstar" data-requires-selection disabled class="{{ $buttonClass }} border-slate-300 text-slate-700 hover:bg-slate-50">Remove Star</button>
+            <button type="button" data-dialog-open="migrate-dialog" data-requires-selection disabled class="{{ $buttonClass }} border-rose-200 text-rose-600 hover:bg-rose-50">Delete &amp; Migrate</button>
+
+            <dialog id="migrate-dialog" @if ($errors->has('migrate_to')) data-open-on-load @endif aria-labelledby="migrate-title" class="m-auto w-full max-w-md rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40">
+                <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                    <h2 id="migrate-title" class="text-base font-semibold text-slate-900">Delete Trainer</h2>
+                    <button type="button" data-dialog-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close"><x-admin.icon name="x" class="size-5" /></button>
+                </div>
+                <div class="flex flex-col gap-4 p-5">
+                    <p class="text-sm text-slate-500">The <span data-selected-count>0</span> selected trainer(s) leave your list and app. Their members, batches, programs, plans and subscriptions move to the trainer you pick; attendance and payroll history stay.</p>
+                    <x-form.select name="migrate_to" label="Migrate to" :options="$migrateOptions" placeholder="Select trainer" required />
+                </div>
+                <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
+                    <button type="button" data-dialog-close class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" name="action" value="delete_migrate" data-confirm="Delete the selected trainers and migrate their clients?" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500">Delete &amp; Migrate</button>
+                </div>
+            </dialog>
 
             {{-- Manual check in --}}
             <dialog id="add-time-dialog" @if ($timeErrors) data-open-on-load @endif aria-labelledby="add-time-title" class="m-auto w-full max-w-md rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40">
@@ -126,6 +145,7 @@
                             <th scope="col" class="px-3 py-3">Email</th>
                             <th scope="col" class="px-3 py-3">Phone No.</th>
                             <th scope="col" class="px-3 py-3">Status</th>
+                            <th scope="col" class="px-3 py-3">Star Trainer</th>
                             <th scope="col" class="px-3 py-3 text-right">Action</th>
                         </tr>
                     </thead>
@@ -162,6 +182,7 @@
                                 <td class="px-3 py-3">
                                     <span @class(['rounded-full px-2 py-0.5 text-xs font-medium', 'bg-emerald-50 text-emerald-700' => $profile->isActive(), 'bg-rose-50 text-rose-700' => ! $profile->isActive()])>{{ $profile->isActive() ? 'Active' : 'Inactive' }}</span>
                                 </td>
+                                <td class="px-3 py-3">@if ($profile->is_star)<span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">★ Star</span>@else<span class="text-slate-400">—</span>@endif</td>
                                 <td class="px-3 py-3">
                                     <div class="flex justify-end gap-1.5">
                                         <a href="{{ route('gym.trainers.edit', $trainer) }}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"><x-admin.icon name="pencil" class="size-3.5" /> Edit</a>

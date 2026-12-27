@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A file kept on a member's profile, such as an ID proof or a medical certificate.
  */
-#[Fillable(['title'])]
+#[Fillable(['title', 'document_type'])]
 class ClientDocument extends Model
 {
     /** @use HasFactory<ClientDocumentFactory> */

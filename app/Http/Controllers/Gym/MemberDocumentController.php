@@ -10,6 +10,7 @@ use App\Support\MemberProfileOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -22,11 +23,12 @@ class MemberDocumentController extends Controller
         $context->ensureClient($member);
         $data = $request->validate([
             'title' => ['required', 'string', 'max:150'],
+            'document_type' => ['required', Rule::in(array_keys(MemberProfileOptions::DOCUMENT_TYPES))],
             'document' => ['required', 'file', 'mimes:'.MemberProfileOptions::DOCUMENT_MIMES, 'max:'.MemberProfileOptions::DOCUMENT_MAX_KB],
         ]);
 
         $file = $request->file('document');
-        $document = new ClientDocument(['title' => $data['title']]);
+        $document = new ClientDocument(['title' => $data['title'], 'document_type' => $data['document_type']]);
         $document->branch_id = $member->branch_id;
         $document->enquiry_id = $member->id;
         $document->uploaded_by = $request->user()->id;

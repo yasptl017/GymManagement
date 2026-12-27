@@ -142,7 +142,7 @@ class WhatsappGatewayController extends Controller
 
     public function bulk(BranchContext $context): View
     {
-        return view('gym.messaging.bulk', ['channel' => 'whatsapp', 'configured' => $this->configured($this->account($context)), 'defaultTemplate' => null, 'selectedBranch' => $context->selected()]);
+        return view('gym.messaging.bulk', ['channel' => 'whatsapp', 'configured' => $this->configured($this->account($context)), 'defaultTemplate' => null, 'selectedBranch' => $context->selected(), 'audiences' => MessageCenter::audiencesWithCounts($context->gymOrFail(), $context->inScope()->pluck('id'))]);
     }
 
     public function sendBulk(SendBulkMessageRequest $request, BranchContext $context): RedirectResponse
@@ -151,9 +151,9 @@ class WhatsappGatewayController extends Controller
         if (! $this->configured($this->account($context))) {
             return back()->withErrors(['audience' => 'Link WhatsApp in the QR Manager before sending messages.'])->withInput();
         }
-        $recipients = MessageCenter::recipients($gym, $request->validated('audience'), $context->inScope()->pluck('id'));
+        $recipients = $request->recipients();
         if ($recipients->isEmpty()) {
-            return back()->withErrors(['audience' => 'No one in this group has a mobile number.'])->withInput();
+            return back()->withErrors([$request->validated('input_method') === 'manual' ? 'mobiles' : 'audience' => $request->validated('input_method') === 'manual' ? 'None of these is a valid mobile number.' : 'No one in this group has a mobile number.'])->withInput();
         }
         MessageCenter::queue($gym, 'whatsapp', 'BULK', $recipients, $request->validated('body'), [], $request->user());
 

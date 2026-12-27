@@ -12,6 +12,8 @@
     };
     $subscriptionRegisters = ['subscriptions-register', 'session-register', 'expired-membership-register', 'expired-session-register', 'balance-due-register', 'trial-register', 'course-orders', 'recurring-payments-register'];
     $followUpRegisters = ['expired-membership-register', 'expired-session-register', 'balance-due-register'];
+    $messaging = in_array($register, ['receipt-register', 'balance-due-register', 'expired-membership-register', 'expired-session-register'], true);
+    $bulkButton = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
     $hasAction = in_array('Action', $definition['columns'], true) || in_array('Action !', $definition['columns'], true);
 @endphp
 <x-layouts.admin :title="$definition['heading']" :panel="\App\Support\AdminPanel::Gym">
@@ -70,6 +72,9 @@
                     @case('status')
                         <x-form.select name="status" label="Subscription Status" :options="$statusOptions" :value="request('status')" placeholder="Subscription Status" />
                         @break
+                    @case('bounced')
+                        <label class="flex items-center gap-2 py-2 text-sm text-slate-700"><input type="checkbox" name="bounced" value="1" @checked(request('bounced')) class="size-4 rounded border-slate-300 accent-indigo-600"> Bounced Subscriptions</label>
+                        @break
                     @case('gender')
                         <x-form.select name="gender" label="Gender" :options="['male' => 'Male', 'female' => 'Female', 'other' => 'Other']" :value="request('gender')" placeholder="Gender" />
                         @break
@@ -110,6 +115,14 @@
         </form>
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-500">
             <span>Fetched Records ({{ $items->total() }})</span>
+            @if($messaging)
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-slate-500"><span data-selected-count>0</span> selected</span>
+                    <button type="button" data-whatsapp-open data-requires-selection disabled class="{{ $bulkButton }}">Send Customized WhatsApp</button>
+                    <button type="button" data-dialog-open="sms-dialog" data-requires-selection disabled class="{{ $bulkButton }}">Send SMS</button>
+                    <button type="button" data-dialog-open="notification-dialog" data-requires-selection disabled class="{{ $bulkButton }}">Send Notification</button>
+                </div>
+            @endif
             @if($balanceDue !== null)
                 <a href="{{ route('gym.accounts.registers.index', 'balance-due-register') }}" class="rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-700 hover:bg-amber-100">Balance Amount : {{ number_format($balanceDue, 2) }}</a>
             @endif
@@ -121,6 +134,9 @@
             <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
                     <tr>
+                        @if($messaging)
+                            <th scope="col" class="w-10 p-3"><input type="checkbox" data-select-all aria-label="Select all" class="size-4 rounded border-slate-300 accent-indigo-600"></th>
+                        @endif
                         @foreach($columns as $column)
                             <th scope="col" class="whitespace-nowrap p-3">{{ $column }}</th>
                         @endforeach
@@ -132,6 +148,9 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($rows as $row)
                         <tr>
+                            @if($messaging)
+                                <td class="p-3">@if($row['member_id'])<input type="checkbox" value="{{ $row['id'] }}" data-client-id="{{ $row['member_id'] }}" data-select-row aria-label="Select row" class="size-4 rounded border-slate-300 accent-indigo-600">@endif</td>
+                            @endif
                             @foreach($columns as $column)
                                 <td class="whitespace-nowrap p-3">
                                     @if($column === 'Customer Name' && $row['subscription_id'])
@@ -163,11 +182,15 @@
                             @endif
                         </tr>
                     @empty
-                        <tr><td colspan="{{ count($columns) + ($hasAction ? 1 : 0) }}" class="p-14 text-center text-slate-500">No records found for these filters.</td></tr>
+                        <tr><td colspan="{{ count($columns) + ($hasAction ? 1 : 0) + ($messaging ? 1 : 0) }}" class="p-14 text-center text-slate-500">No records found for these filters.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         <div class="border-t border-slate-200 p-4">{{ $items->links() }}</div>
     </section>
+    @if($messaging)
+        @include('gym.enquiries.partials.message-dialogs')
+        @include('gym.enquiries.partials.whatsapp-dialog')
+    @endif
 </x-layouts.admin>

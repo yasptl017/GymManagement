@@ -48,6 +48,7 @@ class AccountFilterRequest extends FormRequest
             'receipt_status' => ['nullable', Rule::in(['paid', 'cancel'])],
             'status' => ['nullable', Rule::in(['active', 'pending', 'expired', 'used', 'cancelled'])],
             'gender' => ['nullable', Rule::in(['male', 'female', 'other'])],
+            'bounced' => ['nullable', 'boolean'],
             'plan_id' => ['nullable', 'integer', Rule::exists('membership_plans', 'id')->where('gym_id', $gymId)],
             'service' => ['nullable', 'string', 'max:100'],
             'created_by' => ['nullable', 'integer'],

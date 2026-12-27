@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Gym;
+
 /**
  * Choice lists for the membership plan form. Keys are stored; labels are displayed.
  */
@@ -39,6 +41,30 @@ class MembershipPlanOptions
     public static function categories(): array
     {
         return EnquiryOptions::for('interest');
+    }
+
+    /**
+     * The categories the signed-in gym offers: the services switched on for its fitness centers, in their order.
+     * Every category when there is no gym, or it has not picked its services yet.
+     *
+     * @return array<string, string>
+     */
+    public static function offered(?Gym $gym = null): array
+    {
+        $gym ??= app(BranchContext::class)->gym();
+        $names = $gym === null ? [] : $gym->branches()->pluck('profile')
+            ->flatMap(fn (?array $profile): array => array_values(array_filter((array) ($profile['categories'] ?? []), 'is_string')))
+            ->unique()->values()->all();
+        $byName = array_flip(self::categories());
+        $offered = [];
+
+        foreach ($names as $name) {
+            if (isset($byName[$name])) {
+                $offered[$byName[$name]] = $name;
+            }
+        }
+
+        return $offered === [] ? self::categories() : $offered;
     }
 
     /**

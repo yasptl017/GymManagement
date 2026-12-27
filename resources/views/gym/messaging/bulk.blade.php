@@ -17,7 +17,19 @@
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-4">
         @csrf
         <x-form.section :title="$sms ? 'Bulk SMS' : 'Bulk WhatsApp Messages'" :description="$sms ? 'Sends a DLT-approved MSG91 template to everyone in the group with a mobile number.' : 'Sends one message to everyone in the group, '.MessageCenter::WHATSAPP_GAP_SECONDS.' seconds apart.'" icon="chat">
-            <x-form.select name="audience" label="Send To" :options="MessageCenter::audiences()" :value="old('audience')" placeholder="Select a group" required />
+            <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
+                <legend class="mb-1.5 text-sm font-medium text-slate-700">Select Data Input Method</legend>
+                <div class="flex flex-wrap gap-4 text-sm">
+                    <label class="flex items-center gap-2"><input type="radio" name="input_method" value="selection" @checked(old('input_method', 'selection') === 'selection') class="accent-indigo-600"> Group Selection</label>
+                    <label class="flex items-center gap-2"><input type="radio" name="input_method" value="manual" @checked(old('input_method') === 'manual') class="accent-indigo-600"> Manual Input</label>
+                </div>
+            </fieldset>
+            <div data-show-if="input_method=selection" @class(['hidden' => old('input_method') === 'manual'])>
+                <x-form.select name="audience" label="Send To" :options="$audiences" :value="old('audience')" placeholder="Select a group" />
+            </div>
+            <div data-show-if="input_method=manual" @class(['sm:col-span-2', 'hidden' => old('input_method') !== 'manual'])>
+                <x-form.textarea name="mobiles" label="Mobile Numbers" :value="old('mobiles')" rows="3" maxlength="20000" hint="One per line or separated by commas. Ten-digit numbers get your default country code." />
+            </div>
             @if ($sms)
                 <x-form.input name="template_id" label="MSG91 Template ID" :value="old('template_id', $defaultTemplate)" maxlength="40" required />
                 @foreach (['var1', 'var2', 'var3'] as $variable)
@@ -40,6 +52,6 @@
             </ol>
             <label class="mt-3 flex items-center gap-2 font-medium text-slate-800"><input type="checkbox" name="accept_terms" value="1" class="size-4 accent-indigo-600" required> I have read the terms above.</label>
         </section>
-        <div><button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500" data-confirm="Send this message to everyone in the selected group?">{{ $sms ? 'Send SMS' : 'Send WhatsApp' }}</button></div>
+        <div><button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500" data-confirm="Send this message to everyone selected?">{{ $sms ? 'Send SMS' : 'Send WhatsApp' }}</button></div>
     </form>
 </x-layouts.admin>

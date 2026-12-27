@@ -61,7 +61,7 @@
             <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
                 <legend class="mb-1.5 text-sm font-medium text-slate-700">Services <span class="text-rose-500" aria-hidden="true">*</span></legend>
                 <div class="flex flex-wrap gap-2">
-                    @foreach (MembershipPlanOptions::categories() as $value => $label)
+                    @foreach (MembershipPlanOptions::offered() as $value => $label)
                         <label class="{{ $checkboxClass }}">
                             <input type="checkbox" name="categories[]" value="{{ $value }}" @checked($checked('categories', $value)) class="size-4 rounded accent-indigo-600">
                             {{ $label }}

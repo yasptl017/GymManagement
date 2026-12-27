@@ -377,4 +377,5 @@
             </section>
         @endforeach
     </div>
+    @include('gym.enquiries.partials.follow-up-dialog', ['employeeOptions' => app(\App\Support\BranchContext::class)->employees()->pluck('name', 'id')->all(), 'currentUserId' => auth()->id()])
 </x-layouts.admin>

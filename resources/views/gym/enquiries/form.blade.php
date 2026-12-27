@@ -175,7 +175,7 @@
                 <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
                     <legend class="mb-1.5 text-sm font-medium text-slate-700">Interested In</legend>
                     <div class="flex flex-wrap gap-2">
-                        @foreach (EnquiryOptions::for('interest') as $value => $label)
+                        @foreach (\App\Support\MembershipPlanOptions::offered() as $value => $label)
                             <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-checked:text-indigo-700">
                                 <input type="checkbox" name="interested_in[]" value="{{ $value }}" @checked(in_array($value, old('interested_in', $values['interested_in'] ?? []), true)) class="size-4 rounded accent-indigo-600">
                                 {{ $label }}

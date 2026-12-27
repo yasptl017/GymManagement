@@ -19,6 +19,8 @@
     $medical = $member->medical_history ?? [];
     $emergency = $member->emergency_contact ?? [];
     $assignment = $member->workout_assignment ?? [];
+    $staffAccess = app(\App\Support\StaffAccess::class);
+    $canDeleteAttendance = ! $staffAccess->isStaff() || ($staffAccess->has('members.view') && $staffAccess->has('customer_attendance.delete'));
     $statusTone = ['active' => 'active', 'pending' => 'pending', 'expired' => 'expired', 'used' => 'closed'];
     $interests = collect($member->interested_in ?? [])->map(fn ($key) => EnquiryOptions::label('interest', $key))->filter()->implode(', ');
 @endphp
@@ -195,6 +197,10 @@
                                             <td class="px-3 py-3 whitespace-nowrap text-slate-700">{{ $subscription->end_date->format('d-m-Y') }}</td>
                                             <td class="px-3 py-3 text-right whitespace-nowrap text-slate-900">
                                                 ₹{{ number_format((float) $subscription->total_price, 2) }}
+                                                @php($rowDiscount = (float) ($subscription->account_data['discount'] ?? max(0, (float) ($subscription->membershipPlan?->price ?? 0) - (float) $subscription->total_price)))
+                                                @if ($rowDiscount > 0)
+                                                    <p class="text-xs text-slate-500">Discount: ₹{{ number_format($rowDiscount, 2) }}</p>
+                                                @endif
                                                 @if ((float) $subscription->total_price > (float) $subscription->paid_amount && ! $closed)
                                                     <p class="text-xs text-rose-600">Balance ₹{{ number_format((float) $subscription->total_price - (float) $subscription->paid_amount, 2) }}</p>
                                                 @endif
@@ -207,12 +213,59 @@
                                                 @endif
                                             </td>
                                             <td class="px-3 py-3 text-slate-700">{{ ucfirst((string) $subscription->payment_status) }}</td>
-                                            <td class="px-3 py-3 text-right"><a href="{{ route('gym.accounts.subscriptions.show', $subscription) }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Billing</a></td>
+                                            <td class="px-3 py-3 text-right whitespace-nowrap">
+                                                @if (! $closed)
+                                                    <button type="button" data-dialog-open="edit-subscription-{{ $subscription->id }}" class="mr-3 text-sm font-medium text-indigo-600 hover:text-indigo-500">Edit</button>
+                                                @endif
+                                                <a href="{{ route('gym.accounts.subscriptions.show', $subscription) }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Make Payment</a>
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
+                        @foreach ($tab === 'information' ? $subscriptions->take(5) : $subscriptions as $subscription)
+                            @continue($subscription->cancelled_at || $subscription->archived_at)
+                            @php($subscriptionData = $subscription->account_data ?? [])
+                            <dialog id="edit-subscription-{{ $subscription->id }}" class="{{ $dialog }}">
+                                <form method="POST" action="{{ route('gym.accounts.subscriptions.update', $subscription) }}">
+                                    @csrf
+                                    @method('PUT')
+                                    <div class="{{ $cardTitle }}">
+                                        <h2 class="text-base font-semibold text-slate-900">Edit Subscription</h2>
+                                        <button type="button" data-dialog-close class="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close"><x-admin.icon name="x" /></button>
+                                    </div>
+                                    <div class="grid gap-4 p-5 sm:grid-cols-2">
+                                        <p class="text-sm text-slate-600 sm:col-span-2"><strong class="text-slate-900">{{ $subscription->plan_name }}</strong>@if ($subscription->membershipPlan) has a tenure of {{ $subscription->membershipPlan->tenure }} {{ \Illuminate\Support\Str::plural(ucfirst($subscription->membershipPlan->tenure_unit), $subscription->membershipPlan->tenure) }}@endif. Enter the date the member starts training at your center.</p>
+                                        <x-form.input name="start_date" label="Start Date" type="date" :value="$subscription->start_date->toDateString()" required />
+                                        <x-form.input name="end_date" label="End Date" type="date" :value="$subscription->end_date->toDateString()" required />
+                                        <x-form.select name="trainer_id" label="Assign Trainer" :options="$trainers->pluck('name', 'id')->all()" :value="$subscriptionData['trainer_id'] ?? null" placeholder="Select Trainer" />
+                                        <div>
+                                            <label for="secondary-trainers-{{ $subscription->id }}" class="{{ $label }}">Assign Secondary Trainer</label>
+                                            <select id="secondary-trainers-{{ $subscription->id }}" name="secondary_trainer_ids[]" multiple class="{{ $input }}">
+                                                @foreach ($trainers as $trainerOption)
+                                                    <option value="{{ $trainerOption->id }}" @selected(in_array($trainerOption->id, $subscriptionData['secondary_trainer_ids'] ?? [], true))>{{ $trainerOption->name }}</option>
+                                                @endforeach
+                                            </select>
+                                            <p class="mt-1 text-xs text-slate-500">Hold Ctrl (Cmd on a Mac) to pick more than one.</p>
+                                        </div>
+                                        <x-form.input name="sessions" label="Total Sessions" type="number" min="0" max="9999" :value="$subscriptionData['sessions'] ?? null" />
+                                        <x-form.input name="invoice_date" label="Invoice Date" type="date" :value="$subscription->invoice_date?->toDateString()" required />
+                                        <x-form.input name="invoice_no" label="Invoice No." :value="$subscriptionData['invoice_no'] ?? null" maxlength="40" />
+                                        <dl class="grid grid-cols-2 gap-1 rounded-lg bg-slate-50 p-3 text-sm sm:col-span-2">
+                                            <dt class="text-slate-500">Paid Plan Price</dt><dd class="text-right">{{ number_format((float) $subscription->total_price - (float) ($subscriptionData['tax_amount'] ?? 0), 2) }}</dd>
+                                            <dt class="text-slate-500">Taxes</dt><dd class="text-right">{{ number_format((float) ($subscriptionData['tax_amount'] ?? 0), 2) }}</dd>
+                                            <dt class="font-medium text-slate-700">Total Amount</dt><dd class="text-right font-semibold">{{ number_format((float) $subscription->total_price, 2) }}</dd>
+                                        </dl>
+                                    </div>
+                                    <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
+                                        <button type="button" data-dialog-close class="{{ $button }}">Close</button>
+                                        <a href="{{ route('gym.accounts.subscriptions.show', $subscription) }}" class="{{ $button }}">Make Payment</a>
+                                        <button type="submit" class="{{ $primary }}">Edit Subscription</button>
+                                    </div>
+                                </form>
+                            </dialog>
+                        @endforeach
                     @endif
                 </section>
             @endif
@@ -278,13 +331,23 @@
             @if ($tab === 'attendance')
                 <section class="{{ $card }}">
                     <div class="{{ $cardTitle }}"><h2 class="text-base font-semibold text-slate-900">Attendance</h2><span class="text-sm text-slate-500">{{ $visitCount }} {{ Str::plural('visit', $visitCount) }}</span></div>
+                    <form method="GET" action="{{ route('gym.members.show', $member) }}" class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-5">
+                        <input type="hidden" name="tab" value="attendance">
+                        <div><label for="attendance_from" class="{{ $label }}">From</label><input id="attendance_from" name="from" type="date" value="{{ $attendanceFilter['from'] ?? '' }}" class="{{ $input }}"></div>
+                        <div><label for="attendance_to" class="{{ $label }}">To</label><input id="attendance_to" name="to" type="date" value="{{ $attendanceFilter['to'] ?? '' }}" class="{{ $input }}"></div>
+                        <button type="submit" class="{{ $button }}">Filter</button>
+                        <dl class="ml-auto flex gap-6 text-sm">
+                            <div><dt class="text-slate-500">Total Checkins</dt><dd class="text-lg font-semibold text-slate-900">{{ $filteredVisitCount }}</dd></div>
+                            <div><dt class="text-slate-500">Unique Checkins</dt><dd class="text-lg font-semibold text-slate-900">{{ $uniqueVisitDays }}</dd></div>
+                        </dl>
+                    </form>
                     @if ($attendances->isEmpty())
                         <p class="px-5 py-8 text-center text-sm text-slate-500">No check-ins recorded yet.</p>
                     @else
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-sm">
                                 <thead class="bg-slate-50 text-xs font-medium tracking-wide text-slate-500 uppercase">
-                                    <tr><th scope="col" class="px-4 py-3">Date</th><th scope="col" class="px-3 py-3">Check In</th><th scope="col" class="px-3 py-3">Check Out</th><th scope="col" class="px-3 py-3">Duration</th><th scope="col" class="px-3 py-3">Branch</th></tr>
+                                    <tr><th scope="col" class="px-4 py-3">Date</th><th scope="col" class="px-3 py-3">Check In</th><th scope="col" class="px-3 py-3">Check Out</th><th scope="col" class="px-3 py-3">Duration</th><th scope="col" class="px-3 py-3">Branch</th><th scope="col" class="px-3 py-3 text-right">Action</th></tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($attendances as $visit)
@@ -294,6 +357,15 @@
                                             <td class="px-3 py-3 text-slate-700">{{ $visit->checked_out_at?->format('g:i A') ?? '—' }}</td>
                                             <td class="px-3 py-3 text-slate-700">{{ $visit->checked_out_at ? $visit->checked_in_at->diff($visit->checked_out_at)->format('%hh %Im') : '—' }}</td>
                                             <td class="px-3 py-3 text-slate-700">{{ $visit->branch?->name }}</td>
+                                            <td class="px-3 py-3 text-right">
+                                                @if ($canDeleteAttendance)
+                                                    <form method="POST" action="{{ route('gym.attendance-reports.destroy', $visit) }}">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" data-confirm="Delete this attendance?" class="text-sm font-medium text-rose-600 hover:text-rose-500">Delete Attendance</button>
+                                                    </form>
+                                                @endif
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -392,9 +464,12 @@
 
             @if ($tab === 'documents')
                 <section class="{{ $card }}">
-                    <div class="{{ $cardTitle }}"><h2 class="text-base font-semibold text-slate-900">Client Document</h2></div>
+                    <div class="{{ $cardTitle }}"><h2 class="text-base font-semibold text-slate-900">Client Document</h2>@if ($member->branch?->public_code)<a href="{{ route('site.enrollment.create', $member->branch) }}" target="_blank" rel="noopener" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Enrollment Form</a>@endif</div>
                     <form method="POST" action="{{ route('gym.members.documents.store', $member) }}" enctype="multipart/form-data" class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-end">
                         @csrf
+                        <div class="flex-1"><label for="document_type" class="{{ $label }}">Document Type</label>
+                            <select id="document_type" name="document_type" required class="{{ $input }}"><option value="">Select Document Type</option>@foreach (MemberProfileOptions::DOCUMENT_TYPES as $value => $text)<option value="{{ $value }}" @selected(old('document_type') === $value)>{{ $text }}</option>@endforeach</select>
+                        </div>
                         <div class="flex-1"><label for="document_title" class="{{ $label }}">Document Name</label><input id="document_title" name="title" required maxlength="150" value="{{ old('title') }}" placeholder="e.g. Aadhaar card" class="{{ $input }}"></div>
                         <div class="flex-1"><label for="document_file" class="{{ $label }}">File (PDF, image or Word, up to 10 MB)</label><input id="document_file" name="document" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" class="block w-full text-sm text-slate-700"></div>
                         <button type="submit" class="{{ $primary }}">Upload</button>
@@ -407,7 +482,7 @@
                                 <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
                                     <div>
                                         <a href="{{ route('gym.members.documents.show', [$member, $document]) }}" class="font-medium text-slate-900 hover:text-indigo-600">{{ $document->title }}</a>
-                                        <p class="text-xs text-slate-500">{{ $document->original_name }} · {{ number_format($document->size / 1024) }} KB · {{ $document->created_at->format('M j, Y') }}{{ $document->uploader ? ' · '.$document->uploader->name : '' }}</p>
+                                        <p class="text-xs text-slate-500">{{ MemberProfileOptions::DOCUMENT_TYPES[$document->document_type] ?? 'Document' }} · {{ $document->original_name }} · {{ number_format($document->size / 1024) }} KB · {{ $document->created_at->format('M j, Y') }}{{ $document->uploader ? ' · '.$document->uploader->name : '' }}</p>
                                     </div>
                                     <form method="POST" action="{{ route('gym.members.documents.destroy', [$member, $document]) }}">
                                         @csrf

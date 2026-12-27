@@ -49,7 +49,7 @@
                 <legend class="mb-1.5 text-sm font-medium text-slate-700">Membership Category <span class="text-rose-500" aria-hidden="true">*</span></legend>
                 <p class="-mt-1 mb-1 text-xs text-slate-500">Select the categories the membership is applicable for.</p>
                 <div class="flex flex-wrap gap-2">
-                    @foreach (MembershipPlanOptions::categories() as $value => $label)
+                    @foreach (MembershipPlanOptions::offered() as $value => $label)
                         <label class="{{ $checkboxClass }}">
                             <input type="checkbox" name="categories[]" value="{{ $value }}" @checked(in_array($value, $selectedCategories, true)) class="size-4 rounded accent-indigo-600">
                             {{ $label }}

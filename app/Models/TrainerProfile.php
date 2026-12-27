@@ -39,6 +39,7 @@ class TrainerProfile extends Model
     {
         return [
             'date_of_birth' => 'date',
+            'is_star' => 'boolean',
             'experience_years' => 'float',
             'client_limit' => 'integer',
             'show_in_app' => 'boolean',

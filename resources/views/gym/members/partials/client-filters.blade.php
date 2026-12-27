@@ -11,6 +11,7 @@
     $query = request()->query();
     $withQuery = fn (array $changes): string => route($route, array_filter([...$query, ...$changes, 'page' => null], fn ($value) => $value !== null && $value !== ''));
     $batchOptions = \App\Models\Batch::query()->whereIn('branch_id', app(\App\Support\BranchContext::class)->branches()->pluck('id'))->orderBy('name')->pluck('name', 'id')->all();
+    $planOptions = app(\App\Support\BranchContext::class)->gymOrFail()->membershipPlans()->orderBy('name')->get(['id', 'name', 'deactivated_at'])->mapWithKeys(fn ($plan) => [$plan->id => $plan->name.($plan->deactivated_at ? ' (deactivated)' : '')])->all();
     $activeFilters = $filter->activePanelFilters();
     $isDeactivatedView = $filter->showsDeactivated();
 
@@ -21,6 +22,9 @@
         'client_type' => ClientFilter::CLIENT_TYPES[$value] ?? $value,
         'service' => MembershipPlanOptions::categories()[$value] ?? $value,
         'batch' => $value === 'none' ? 'No Batch' : ($batchOptions[$value] ?? $value),
+        'plan' => $planOptions[$value] ?? $value,
+        'level' => \App\Support\Demographics::LEVELS[(int) $value] ?? $value,
+        'segment' => ClientFilter::SEGMENTS[$value] ?? $value,
         default => EnquiryOptions::label($field, $value) ?? (string) $value,
     };
 @endphp
@@ -104,10 +108,22 @@
                         <x-form.select name="member_status" label="Members Status" :options="ClientFilter::MEMBER_STATUSES" :value="$filter->get('member_status')" placeholder="All Members" />
                         @break
                     @case('service')
-                        <x-form.select name="service" label="Services" :options="MembershipPlanOptions::categories()" :value="$filter->get('service')" placeholder="All Service" />
+                        <x-form.select name="service" label="Services" :options="MembershipPlanOptions::offered()" :value="$filter->get('service')" placeholder="All Service" />
                         @break
                     @case('batch')
                         <x-form.select name="batch" label="Batch List" :options="['none' => 'Not Assigned'] + $batchOptions" :value="$filter->get('batch')" placeholder="All Batch" />
+                        @break
+                    @case('plan')
+                        <x-form.select name="plan" label="Memberships" :options="$planOptions" :value="$filter->get('plan')" placeholder="All Membership" />
+                        @break
+                    @case('age_band')
+                        <x-form.select name="age_band" label="Members by Age" :options="EnquiryOptions::for('age_band')" :value="$filter->get('age_band')" placeholder="All Ages" />
+                        @break
+                    @case('level')
+                        <x-form.select name="level" label="Members by Level" :options="\App\Support\Demographics::LEVELS" :value="$filter->get('level')" placeholder="All Levels" />
+                        @break
+                    @case('segment')
+                        <x-form.select name="segment" label="Member Status" :options="ClientFilter::SEGMENTS" :value="$filter->get('segment')" placeholder="All Clients" />
                         @break
                     @case('client_type')
                         <x-form.select name="client_type" label="Client Type" :options="ClientFilter::CLIENT_TYPES" :value="$filter->get('client_type')" placeholder="All Clients" />

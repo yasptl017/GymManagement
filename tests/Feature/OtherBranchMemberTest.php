@@ -58,3 +58,17 @@ test('without a chosen branch every branch is home, so nobody is from another br
         ->assertSee('Choose a branch in the branch switcher')
         ->assertDontSee('Anyone');
 });
+
+test('other branch members are filtered by subscription and payment status', function () {
+    $active = Enquiry::factory()->for($this->home)->create(['customer_first_name' => 'Activeone']);
+    Subscription::factory()->for($this->home)->for($active, 'member')->between('2026-12-01', '2027-01-31')->create(['payment_status' => 'pending']);
+    $expired = Enquiry::factory()->for($this->home)->create(['customer_first_name' => 'Expiredone']);
+    Subscription::factory()->for($this->home)->for($expired, 'member')->between('2026-10-01', '2026-10-31')->create(['payment_status' => 'paid']);
+
+    $this->actingAs($this->owner)->withSession([BranchContext::SESSION_KEY => $this->visited->id]);
+    $ids = fn (array $query): array => $this->get(route('gym.members.other-branch', $query))->assertOk()->viewData('members')->pluck('id')->all();
+
+    expect($ids(['status' => 'active']))->toBe([$active->id])
+        ->and($ids(['status' => 'expired']))->toBe([$expired->id])
+        ->and($ids(['payment_status' => 'paid']))->toBe([$expired->id]);
+});

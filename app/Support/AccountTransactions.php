@@ -127,8 +127,24 @@ class AccountTransactions
                 $s->total_price = $new / 100;
                 unset($meta['tax_amount']);
                 $kind = $op.'-register';
+            } elseif ($op === 'bill-amount') {
+                $new = self::cents($data['new_price']);
+                if ($new < $paid + $written) {
+                    throw ValidationException::withMessages(['new_price' => 'The bill amount cannot be lower than the amount already settled. Refund or cancel a receipt first.']);
+                }
+                $snapshot += ['Old Amount' => $total / 100, 'New Amount' => $new / 100, 'Edited By' => $actor->name];
+                $s->total_price = $new / 100;
+                $s->payment_status = $paid + $written >= $new ? 'paid' : 'pending';
+                unset($meta['tax_amount']);
+                $kind = 'bill-amount';
             } elseif (in_array($op, ['cancel', 'delete'], true)) {
                 $s->{$op === 'cancel' ? 'cancelled_at' : 'archived_at'} = now();
+                if ($op === 'cancel' && ! empty($data['receipt_ids'])) {
+                    $voided = AccountReceipt::query()->where('subscription_id', $s->id)->where('kind', 'payment')->whereNull('voided_at')->whereKey($data['receipt_ids'])->lockForUpdate()->get();
+                    $voided->each(fn (AccountReceipt $receipt) => $receipt->forceFill(['voided_at' => now()])->save());
+                    $s->paid_amount = max(0, $paid - $voided->sum(fn (AccountReceipt $receipt): int => self::cents($receipt->amount))) / 100;
+                    $snapshot += ['Cancelled Receipts' => $voided->count()];
+                }
                 $kind = $op === 'cancel' ? 'cancel-subscription-register' : 'deleted-subscription-register';
                 $snapshot += ['Cancelled By' => $actor->name, 'Cancel Date' => $data['date'], 'Deleted By' => $actor->name, 'Deleted Date' => $data['date'], 'Cancel Reason' => $data['note']];
             } elseif ($op === 'record-session') {

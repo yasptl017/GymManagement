@@ -64,6 +64,7 @@ use App\Http\Controllers\Gym\MemberFeedbackController;
 use App\Http\Controllers\Gym\MemberImportController;
 use App\Http\Controllers\Gym\MemberProfileController;
 use App\Http\Controllers\Gym\MembershipPlanController;
+use App\Http\Controllers\Gym\MembershipPlanImportController;
 use App\Http\Controllers\Gym\MoneyAnalysisController;
 use App\Http\Controllers\Gym\NotificationController;
 use App\Http\Controllers\Gym\OtherBranchMemberController;
@@ -121,6 +122,8 @@ Route::prefix('c/{branch:public_code}')->name('site.')->group(function () {
     Route::post('/check-in', [SiteCheckInController::class, 'store'])->middleware('throttle:30,1')->name('check-in.store');
 });
 
+Route::get('/invoices/{subscription}', [AccountRegisterController::class, 'sharedInvoice'])->middleware(['signed', 'throttle:60,1'])->name('invoices.shared');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->name('login.store');
@@ -161,6 +164,9 @@ Route::middleware('auth')->group(function () {
             Route::get('/registers/{register}', [AccountRegisterController::class, 'index'])->name('registers.index');
             Route::get('/subscriptions/{subscription}', [AccountRegisterController::class, 'show'])->name('subscriptions.show');
             Route::put('/subscriptions/{subscription}/details', [AccountRegisterController::class, 'details'])->name('subscriptions.details');
+            Route::put('/subscriptions/{subscription}', [AccountRegisterController::class, 'update'])->name('subscriptions.update');
+            Route::put('/subscriptions/{subscription}/customer', [AccountRegisterController::class, 'customer'])->name('subscriptions.customer');
+            Route::post('/subscriptions/{subscription}/share', [AccountRegisterController::class, 'share'])->middleware('throttle:20,1')->name('subscriptions.share');
             Route::delete('/sessions/{session}', [AccountRegisterController::class, 'deleteSession'])->name('sessions.destroy');
             Route::post('/subscriptions/{subscription}', [AccountRegisterController::class, 'transaction'])->name('subscriptions.transaction');
             Route::put('/receipts/{receipt}', [AccountRegisterController::class, 'editReceipt'])->name('receipts.update');
@@ -267,6 +273,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/membership-plans/create', [MembershipPlanController::class, 'create'])->name('membership-plans.create');
         Route::post('/membership-plans', [MembershipPlanController::class, 'store'])->name('membership-plans.store');
         Route::get('/membership-plans/export', [MembershipPlanController::class, 'export'])->name('membership-plans.export');
+        Route::get('/membership-plans/import', [MembershipPlanImportController::class, 'create'])->name('membership-plans.import.create');
+        Route::get('/membership-plans/import/format', [MembershipPlanImportController::class, 'template'])->name('membership-plans.import.template');
+        Route::post('/membership-plans/import', [MembershipPlanImportController::class, 'store'])->middleware('throttle:10,1')->name('membership-plans.import.store');
         Route::post('/membership-plans/bulk', [MembershipPlanController::class, 'bulk'])->name('membership-plans.bulk');
         Route::get('/membership-plans/{membershipPlan}/edit', [MembershipPlanController::class, 'edit'])->name('membership-plans.edit');
         Route::put('/membership-plans/{membershipPlan}', [MembershipPlanController::class, 'update'])->name('membership-plans.update');

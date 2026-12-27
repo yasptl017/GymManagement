@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Gym;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\AccountFilterRequest;
 use App\Http\Requests\Gym\AccountTransactionRequest;
+use App\Mail\SubscriptionReceiptMail;
 use App\Models\AccountEvent;
 use App\Models\AccountReceipt;
 use App\Models\AccountSession;
@@ -15,11 +16,14 @@ use App\Support\AccountTransactions;
 use App\Support\BranchContext;
 use App\Support\Csv;
 use App\Support\MembershipPlanOptions;
+use App\Support\MessageCenter;
 use App\Support\StaffAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -82,7 +86,7 @@ class AccountRegisterController extends Controller
             'people' => $people->all(),
             'trainers' => $gym->staff()->whereHas('trainerProfile', fn ($q) => $q->whereIn('branch_id', $context->branches()->pluck('id')))->orderBy('name')->pluck('name', 'id')->all(),
             'plans' => $gym->membershipPlans()->orderBy('name')->pluck('name', 'id')->all(),
-            'services' => MembershipPlanOptions::categories(),
+            'services' => MembershipPlanOptions::offered($gym),
             'coupons' => $gym->coupons()->orderBy('name')->pluck('name', 'id')->all(),
         ];
     }
@@ -110,9 +114,13 @@ class AccountRegisterController extends Controller
 
     public function show(Subscription $subscription, BranchContext $context): View
     {
-        $s = (new AccountRegisters([], $context))->subscriptions()->with(['member', 'branch', 'membershipPlan'])->findOrFail($subscription->id);
+        $s = (new AccountRegisters([], $context))->subscriptions()->with(['member', 'branch', 'membershipPlan', 'creator'])->findOrFail($subscription->id);
 
-        return view('gym.accounts.subscription', ['subscription' => $s, 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->gymOrFail()->membershipPlans()->active()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->orderByDesc('paid_on')->get()]);
+        $billReps = $context->employees()->pluck('name', 'id')->union($s->creator ? [$s->creator->id => $s->creator->name] : [])->all();
+        $shareUrl = self::sharedInvoiceUrl($s);
+        $whatsappUrl = $s->member->mobile ? 'https://wa.me/'.preg_replace('/\D+/', '', $s->member->country_code.$s->member->mobile).'?text='.rawurlencode(self::receiptMessage($s, $shareUrl)) : null;
+
+        return view('gym.accounts.subscription', ['subscription' => $s, 'billReps' => $billReps, 'whatsappUrl' => $whatsappUrl, 'smsReady' => MessageCenter::smsConfigured($context->gymOrFail()), 'whatsappReady' => MessageCenter::whatsappConnected($context->gymOrFail()), 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->gymOrFail()->membershipPlans()->active()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->with('creator')->orderByDesc('paid_on')->get()]);
     }
 
     public function transaction(AccountTransactionRequest $request, Subscription $subscription, BranchContext $context, AccountTransactions $transactions): RedirectResponse
@@ -165,14 +173,16 @@ class AccountRegisterController extends Controller
 
     public function editReceipt(Request $request, AccountReceipt $receipt, BranchContext $context): RedirectResponse
     {
-        $data = $request->validate(['amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'], 'payment_mode' => ['required', Rule::in(array_keys(AccountOptions::PAYMENT_MODES))], 'note' => ['nullable', 'string', 'max:3000']]);
+        $data = $request->validate(['amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'], 'payment_mode' => ['required', Rule::in(array_keys(AccountOptions::PAYMENT_MODES))], 'note' => ['nullable', 'string', 'max:3000'], 'receipt_no' => ['nullable', 'string', 'max:40'], 'status' => ['sometimes', Rule::in(['paid', 'cancel'])]]);
         DB::transaction(function () use ($receipt, $context, $data): void {
             $s = (new AccountRegisters([], $context))->subscriptions()->whereKey($receipt->subscription_id)->lockForUpdate()->firstOrFail();
             abort_if($s->archived_at || $s->cancelled_at, 422, 'Closed subscriptions cannot be edited.');
             $r = AccountReceipt::query()->where('branch_id', $s->branch_id)->where('kind', 'payment')->whereNull('voided_at')->lockForUpdate()->findOrFail($receipt->id);
             $access = app(StaffAccess::class);
             abort_if($access->isStaff() && $r->paid_on->toDateString() !== $data['date'] && ! $access->has('subscriptions.receipt_date'), 403);
-            $new = AccountTransactions::cents($s->paid_amount) - AccountTransactions::cents($r->amount) + AccountTransactions::cents($data['amount']);
+            abort_if($access->isStaff() && AccountTransactions::cents($r->amount) !== AccountTransactions::cents($data['amount']) && ! $access->has('subscriptions.receipt_price'), 403);
+            $cancelled = ($data['status'] ?? 'paid') === 'cancel';
+            $new = AccountTransactions::cents($s->paid_amount) - AccountTransactions::cents($r->amount) + ($cancelled ? 0 : AccountTransactions::cents($data['amount']));
             if ($new + AccountTransactions::cents($s->written_off) > AccountTransactions::cents($s->total_price)) {
                 throw ValidationException::withMessages(['amount' => 'Receipt would exceed the bill amount.']);
             }
@@ -183,12 +193,158 @@ class AccountRegisterController extends Controller
             $event->subscription_id = $s->id;
             $event->created_by = request()->user()->id;
             $event->save();
-            $r->fill(['amount' => $data['amount'], 'paid_on' => $data['date'], 'payment_mode' => $data['payment_mode'], 'note' => $data['note'] ?? null])->save();
+            $r->fill(['amount' => $data['amount'], 'paid_on' => $data['date'], 'payment_mode' => $data['payment_mode'], 'note' => $data['note'] ?? null]);
+            $r->data = array_replace($r->data ?? [], ['receipt_no' => $data['receipt_no'] ?? null]);
+            $r->voided_at = $cancelled ? now() : null;
+            $r->save();
             $s->paid_amount = $new / 100;
             $s->payment_status = $new + AccountTransactions::cents($s->written_off) >= AccountTransactions::cents($s->total_price) ? 'paid' : 'pending';
             $s->save();
         });
 
         return back()->with('status', 'Receipt updated; the previous values are retained in Receipt Register Log.');
+    }
+
+    /**
+     * Save the client and bill details panel of the billing page: contact details, note, IGST, Bill Rep and invoice date.
+     */
+    public function customer(Request $request, Subscription $subscription, BranchContext $context): RedirectResponse
+    {
+        $access = app(StaffAccess::class);
+        abort_if($access->isStaff() && ! $access->has('subscriptions.edit'), 403);
+        $billReps = $context->employees()->pluck('id')->push($subscription->created_by)->all();
+        $data = $request->validate([
+            'customer_email' => ['nullable', 'email', 'max:255'],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before:today'],
+            'address_line_1' => ['nullable', 'string', 'max:255'],
+            'note' => ['nullable', 'string', 'max:300'],
+            'igst' => ['required', 'boolean'],
+            'bill_rep_id' => ['required', 'integer', Rule::in($billReps)],
+            'invoice_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+        ]);
+
+        DB::transaction(function () use ($data, $subscription, $context, $access): void {
+            $s = (new AccountRegisters([], $context))->subscriptions()->with('member')->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
+            abort_if($s->archived_at || $s->cancelled_at, 422, 'Closed subscriptions cannot be edited.');
+            abort_if($access->isStaff() && $s->created_by !== (int) $data['bill_rep_id'] && ! $access->has('subscriptions.bill_rep'), 403);
+            abort_if($access->isStaff() && $s->invoice_date?->toDateString() !== $data['invoice_date'] && ! $access->has('subscriptions.edit_date'), 403);
+            $s->member->fill(['customer_email' => $data['customer_email'] ?? null, 'date_of_birth' => $data['date_of_birth'] ?? null, 'address_line_1' => $data['address_line_1'] ?? null])->save();
+            $meta = $s->account_data ?? [];
+            $meta['note'] = $data['note'] ?? null;
+            $meta['igst'] = (bool) $data['igst'];
+            $s->account_data = $meta;
+            $s->invoice_date = $data['invoice_date'];
+            $s->created_by = (int) $data['bill_rep_id'];
+            $s->save();
+        });
+
+        return back()->with('status', 'Bill details saved.');
+    }
+
+    /**
+     * The Edit Subscription dialog of the member profile: dates, trainers, sessions and invoice details.
+     */
+    public function update(Request $request, Subscription $subscription, BranchContext $context): RedirectResponse
+    {
+        $access = app(StaffAccess::class);
+        abort_if($access->isStaff() && ! $access->has('subscriptions.edit'), 403);
+        $trainerIds = $context->trainers()->pluck('id')->all();
+        $data = $request->validate([
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'trainer_id' => ['nullable', 'integer', Rule::in($trainerIds)],
+            'secondary_trainer_ids' => ['nullable', 'array', 'max:20'],
+            'secondary_trainer_ids.*' => ['integer', Rule::in($trainerIds)],
+            'sessions' => ['nullable', 'integer', 'between:0,9999'],
+            'invoice_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'invoice_no' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        DB::transaction(function () use ($data, $subscription, $context, $access): void {
+            $s = (new AccountRegisters([], $context))->subscriptions()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
+            abort_if($s->archived_at || $s->cancelled_at, 422, 'Closed subscriptions cannot be edited.');
+            $datesChanged = $s->start_date->toDateString() !== $data['start_date'] || $s->end_date->toDateString() !== $data['end_date'] || $s->invoice_date?->toDateString() !== $data['invoice_date'];
+            abort_if($access->isStaff() && $datesChanged && ! $access->has('subscriptions.edit_date'), 403);
+            if (($data['sessions'] ?? 0) > 0 && $data['sessions'] < $s->accountSessions()->whereNull('deleted_at')->count()) {
+                throw ValidationException::withMessages(['sessions' => 'Session limit cannot be lower than the sessions already recorded.']);
+            }
+            $s->fill(['start_date' => $data['start_date'], 'end_date' => $data['end_date'], 'invoice_date' => $data['invoice_date']]);
+            $s->account_data = array_replace($s->account_data ?? [], [
+                'trainer_id' => $data['trainer_id'] ?? null,
+                'secondary_trainer_ids' => array_values(array_unique(array_map('intval', $data['secondary_trainer_ids'] ?? []))),
+                'sessions' => $data['sessions'] ?? null,
+                'invoice_no' => $data['invoice_no'] ?? null,
+            ]);
+            $s->save();
+        });
+
+        return back()->with('status', 'Subscription updated.');
+    }
+
+    /**
+     * Send the receipt link to the member by email, WhatsApp or SMS.
+     */
+    public function share(Request $request, Subscription $subscription, BranchContext $context): RedirectResponse
+    {
+        $data = $request->validate([
+            'channel' => ['required', Rule::in(['email', 'whatsapp', 'sms'])],
+            'template_id' => ['required_if:channel,sms', 'nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9]+$/'],
+        ], ['template_id.regex' => 'MSG91 template IDs have only letters and digits.']);
+        $s = (new AccountRegisters([], $context))->subscriptions()->with(['member', 'branch'])->findOrFail($subscription->id);
+        $gym = $context->gymOrFail();
+        $url = self::sharedInvoiceUrl($s);
+
+        if ($data['channel'] === 'email') {
+            if (blank($s->member->customer_email)) {
+                return back()->withErrors(['channel' => 'Add the client\'s email address before emailing the receipt.']);
+            }
+            Mail::to($s->member->customer_email)->send(new SubscriptionReceiptMail($s, $url));
+
+            return back()->with('status', 'Receipt emailed to '.$s->member->customer_email.'.');
+        }
+
+        $recipients = MessageCenter::clientRecipients(collect([$s->member]));
+        if ($recipients->isEmpty()) {
+            return back()->withErrors(['channel' => 'This client has no valid mobile number.']);
+        }
+        if ($data['channel'] === 'whatsapp' && ! MessageCenter::whatsappConnected($gym)) {
+            return back()->withErrors(['channel' => 'Link a WhatsApp number in the QR Manager, or use Send Whatsapp to open the chat yourself.']);
+        }
+        if ($data['channel'] === 'sms' && ! MessageCenter::smsConfigured($gym)) {
+            return back()->withErrors(['channel' => 'Save your MSG91 settings before sending SMS.']);
+        }
+        $message = self::receiptMessage($s, $url);
+        $data['channel'] === 'sms'
+            ? MessageCenter::queue($gym, 'sms', 'MANUAL', $recipients, $message, ['template_id' => $data['template_id'], 'variables' => ['name' => $s->member->customer_name, 'plan' => $s->plan_name, 'amount' => $s->total_price, 'link' => $url]], $request->user())
+            : MessageCenter::queue($gym, 'whatsapp', 'MANUAL', $recipients, $message, [], $request->user());
+
+        return back()->with('status', ($data['channel'] === 'sms' ? 'SMS' : 'WhatsApp').' receipt queued.');
+    }
+
+    /**
+     * The invoice behind a shared receipt link; the signature is the only access check.
+     */
+    public function sharedInvoice(Subscription $subscription): View
+    {
+        abort_if($subscription->archived_at !== null, 404);
+
+        return view('gym.accounts.invoice', ['subscription' => $subscription->load(['member', 'branch', 'creator']), 'receipts' => AccountReceipt::query()->where('subscription_id', $subscription->id)->whereNull('voided_at')->orderBy('paid_on')->get()]);
+    }
+
+    /**
+     * A link to the invoice that works without signing in, as the receipt link sent to members.
+     */
+    public static function sharedInvoiceUrl(Subscription $subscription): string
+    {
+        return URL::signedRoute('invoices.shared', $subscription);
+    }
+
+    /**
+     * The receipt message sent on WhatsApp or SMS, as the reference panel words it.
+     */
+    public static function receiptMessage(Subscription $subscription, string $url): string
+    {
+        return 'Dear '.$subscription->member->customer_name.",\n\nThanks for subscribing '".$subscription->plan_name."', Your Total Billing Amount is Rs. ".number_format((float) $subscription->total_price, 2, '.', '')
+            .". You can find your receipt by clicking on the link :\n".$url."\nFeel free to contact us in case of any queries.";
     }
 }

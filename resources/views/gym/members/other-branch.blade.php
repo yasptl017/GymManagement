@@ -23,6 +23,21 @@
                 <x-admin.icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
                 <input id="other-branch-search" type="search" name="search" value="{{ $search }}" inputmode="numeric" maxlength="20" placeholder="Search By Member Phone No." class="w-full rounded-lg border border-slate-200 py-2 pr-3 pl-9 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
             </div>
+            <label for="other-branch-status" class="sr-only">Subscription Status</label>
+            <select id="other-branch-status" name="status" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                <option value="">Subscription Status</option>
+                @foreach (['active' => 'Active Subscriptions', 'pending' => 'Pending Subscriptions', 'expired' => 'Expired Subscriptions', 'about_to_expire' => 'About to expire', 'retained' => 'Retained Subscriptions', 'used' => 'Used Subscriptions'] as $value => $label)
+                    <option value="{{ $value }}" @selected(($filters['status'] ?? null) === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <label for="other-branch-payment" class="sr-only">Payment Status</label>
+            <select id="other-branch-payment" name="payment_status" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                <option value="">Payment Status</option>
+                @foreach (['paid' => 'Paid', 'pending' => 'Pending'] as $value => $label)
+                    <option value="{{ $value }}" @selected(($filters['payment_status'] ?? null) === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="bounced" value="1" @checked($filters['bounced'] ?? false) class="size-4 accent-indigo-600"> Bounced</label>
             <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Search</button>
         </form>
 

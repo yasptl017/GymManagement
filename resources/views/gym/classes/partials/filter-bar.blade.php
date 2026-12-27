@@ -29,7 +29,7 @@
     <label class="sr-only" for="category">Category</label>
     <select id="category" name="category" class="{{ $input }}">
         <option value="">All Category</option>
-        @foreach (MembershipPlanOptions::categories() as $value => $label)
+        @foreach (MembershipPlanOptions::offered() as $value => $label)
             <option value="{{ $value }}" @selected(($filters['category'] ?? null) === $value)>{{ $label }}</option>
         @endforeach
     </select>

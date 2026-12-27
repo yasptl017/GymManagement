@@ -155,7 +155,7 @@ test('the plan form validates its fields', function (array $overrides, string $e
 })->with([
     'missing name' => [['name' => ''], 'name'],
     'no category' => [['categories' => []], 'categories'],
-    'unknown category' => [['categories' => ['yoga']], 'categories.0'],
+    'unknown category' => [['categories' => ['underwater_rugby']], 'categories.0'],
     'missing tenure' => [['tenure' => ''], 'tenure'],
     'zero tenure' => [['tenure' => '0'], 'tenure'],
     'unknown tenure unit' => [['tenure_unit' => 'week'], 'tenure_unit'],

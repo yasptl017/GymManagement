@@ -161,7 +161,7 @@
             <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">
                 <legend class="mb-1.5 text-sm font-medium text-slate-700">Category <span class="text-rose-500" aria-hidden="true">*</span></legend>
                 <div class="flex flex-wrap gap-2">
-                    @foreach (TrainerOptions::categories() as $optionValue => $optionLabel)
+                    @foreach (\App\Support\MembershipPlanOptions::offered() as $optionValue => $optionLabel)
                         <label class="{{ $chipClass }}">
                             <input type="checkbox" name="categories[]" value="{{ $optionValue }}" @checked(in_array($optionValue, $selectedCategories, true)) class="size-4 rounded accent-indigo-600">
                             {{ $optionLabel }}

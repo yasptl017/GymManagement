@@ -49,7 +49,7 @@
         {{-- Terms & validations --}}
         <x-form.section title="Terms & Validations" description="Mention the validations for your coupon." icon="document">
             <div class="grid grid-cols-1 items-start gap-4 sm:col-span-2 xl:col-span-3 xl:grid-cols-[1fr_auto_1fr]">
-                <x-form.select name="fitness_service" :value="$values['fitness_service'] ?? null" label="Select Fitness Service" :options="CouponOptions::fitnessServices()" placeholder="Select Service" />
+                <x-form.select name="fitness_service" :value="$values['fitness_service'] ?? null" label="Select Fitness Service" :options="\App\Support\MembershipPlanOptions::offered()" placeholder="Select Service" />
                 <span class="text-center text-xs font-semibold text-slate-400 uppercase xl:pt-9">or</span>
                 <x-form.select name="membership_plan_id" :value="$values['membership_plan_id'] ?? null" label="Select Membership" :options="$membershipPlans" placeholder="Select Membership" />
             </div>

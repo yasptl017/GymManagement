@@ -23,7 +23,7 @@
             </select>
             <select name="category" aria-label="Category" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
                 <option value="">All Category</option>
-                @foreach (MembershipPlanOptions::categories() as $value => $label)
+                @foreach (MembershipPlanOptions::offered() as $value => $label)
                     <option value="{{ $value }}" @selected(($filters['category'] ?? null) === $value)>{{ $label }}</option>
                 @endforeach
             </select>

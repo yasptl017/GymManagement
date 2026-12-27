@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Gym;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Models\Enquiry;
+use App\Models\Subscription;
 use App\Models\TrainerAttendance;
 use App\Models\TrainerProfile;
 use App\Support\BranchContext;
@@ -20,20 +22,22 @@ use Illuminate\Validation\Rule;
 class TrainerBulkActionController extends Controller
 {
     /**
-     * Check in, check out, record a past visit for, activate or deactivate the ticked trainers.
+     * Check in, check out, record a past visit for, activate, deactivate, star or migrate the ticked trainers.
      */
     public function __invoke(Request $request, BranchContext $branchContext): RedirectResponse
     {
         $gym = $branchContext->gymOrFail();
 
         $validated = $request->validate([
-            'action' => ['required', Rule::in(['check_in', 'check_out', 'add_time', 'activate', 'deactivate'])],
+            'action' => ['required', Rule::in(['check_in', 'check_out', 'add_time', 'activate', 'deactivate', 'star', 'unstar', 'delete_migrate'])],
+            'migrate_to' => ['exclude_unless:action,delete_migrate', 'required', 'integer', Rule::in($request->input('action') === 'delete_migrate' ? $branchContext->trainers()->pluck('id')->all() : [])],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
             'checked_in_at' => ['exclude_unless:action,add_time', 'required', 'date_format:Y-m-d\TH:i', 'before_or_equal:now'],
             'checked_out_at' => ['exclude_unless:action,add_time', 'required', 'date_format:Y-m-d\TH:i', 'after:checked_in_at', 'before_or_equal:now'],
         ], [
             'ids.required' => 'Select at least one trainer first.',
+            'migrate_to.required' => 'Choose the trainer who takes over.',
             'checked_in_at.required' => 'Enter the check in date and time.',
             'checked_out_at.required' => 'Enter the check out date and time.',
             'checked_out_at.after' => 'The check out time must be after the check in time.',
@@ -55,6 +59,9 @@ class TrainerBulkActionController extends Controller
             'check_in' => [$this->checkIn($profiles, $recordedBy), 'checked in'],
             'check_out' => [$this->checkOut($profiles), 'checked out'],
             'add_time' => [$this->addTime($profiles, $recordedBy, $validated['checked_in_at'], $validated['checked_out_at']), 'given the added time'],
+            'star' => [TrainerProfile::query()->whereKey($profiles->modelKeys())->update(['is_star' => true]), 'marked as star trainers'],
+            'unstar' => [TrainerProfile::query()->whereKey($profiles->modelKeys())->update(['is_star' => false]), 'no longer star trainers'],
+            'delete_migrate' => [$this->migrate($profiles->reject(fn (TrainerProfile $profile): bool => $profile->user_id === (int) $validated['migrate_to']), (int) $validated['migrate_to']), 'removed and their clients, batches, programs and plans moved over'],
         };
 
         $message = $count.' '.Str::plural('trainer', $count).' '.$verb.'.';
@@ -79,6 +86,38 @@ class TrainerBulkActionController extends Controller
         return TrainerProfile::query()
             ->whereKey($profiles->modelKeys())
             ->update(['deactivated_at' => $active ? null : now()]);
+    }
+
+    /**
+     * Hand the trainers' members, batches, programs, plans and subscriptions to another trainer,
+     * then take them off the list and the app. Their attendance and payroll history stay.
+     *
+     * @param  Collection<int, TrainerProfile>  $profiles
+     */
+    private function migrate(Collection $profiles, int $targetId): int
+    {
+        $ids = $profiles->pluck('user_id')->all();
+        if ($ids === []) {
+            return 0;
+        }
+
+        DB::transaction(function () use ($ids, $targetId, $profiles): void {
+            Enquiry::query()->whereIn('assigned_trainer_id', $ids)->update(['assigned_trainer_id' => $targetId]);
+            foreach (['batch_trainer' => ['batch_id', 'user_id'], 'program_trainer' => ['program_id', 'user_id'], 'membership_plan_trainer' => ['membership_plan_id', 'trainer_id']] as $table => [$owner, $person]) {
+                $owners = DB::table($table)->whereIn($person, $ids)->pluck($owner)->unique();
+                $taken = DB::table($table)->where($person, $targetId)->whereIn($owner, $owners)->pluck($owner);
+                DB::table($table)->insert($owners->diff($taken)->map(fn (int $id): array => [$owner => $id, $person => $targetId])->values()->all());
+                DB::table($table)->whereIn($person, $ids)->delete();
+            }
+            Subscription::query()->whereIn('branch_id', $profiles->pluck('branch_id')->unique())->whereIn('account_data->trainer_id', $ids)->get()
+                ->each(function (Subscription $subscription) use ($targetId): void {
+                    $subscription->account_data = array_replace($subscription->account_data ?? [], ['trainer_id' => $targetId]);
+                    $subscription->save();
+                });
+            TrainerProfile::query()->whereKey($profiles->modelKeys())->update(['deactivated_at' => now(), 'show_in_app' => false, 'is_star' => false]);
+        });
+
+        return count($ids);
     }
 
     /**

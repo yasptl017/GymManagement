@@ -24,7 +24,7 @@
         @csrf
         <x-form.section title="Send Notification" description="Notifications appear in the members' app." icon="bell">
             <x-form.select name="user_group" label="Select Group Of User" :options="NotificationAudience::GROUPS" :placeholder="null" required />
-            <x-form.select name="fitness_category" label="Select Fitness Category" :options="NotificationAudience::fitnessCategories()" placeholder="All Categories" />
+            <x-form.select name="fitness_category" label="Select Fitness Category" :options="\App\Support\MembershipPlanOptions::offered()" placeholder="All Categories" />
             <x-form.input name="title" label="Message Title" maxlength="100" placeholder="e.g. Gym closed on Sunday" required class="sm:col-span-2 xl:col-span-3" />
             <div class="flex flex-col gap-1 sm:col-span-2 xl:col-span-3">
                 <x-form.textarea name="body" label="Message Body" rows="4" maxlength="{{ SendNotificationRequest::MAX_BODY_LENGTH }}" placeholder="e.g. The gym will stay closed this Sunday for maintenance." required />

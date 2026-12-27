@@ -40,7 +40,8 @@
                         <td class="px-4 py-3"><x-admin.status-badge :status="$followUp->convertibility">{{ EnquiryOptions::label('convertibility', $followUp->convertibility) }}</x-admin.status-badge></td>
                     @endif
                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                        <a href="{{ route('gym.enquiries.follow-ups.index', $followUp->enquiry) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Follow Up</a>
+                        <button type="button" data-follow-up-for="{{ route('gym.enquiries.follow-ups.store', $followUp->enquiry) }}" data-follow-up-id="{{ $followUp->enquiry->id }}" data-follow-up-name="{{ $followUp->enquiry->customer_name }}" class="rounded-lg border border-indigo-200 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50">Actions</button>
+                        <a href="{{ route('gym.enquiries.follow-ups.index', $followUp->enquiry) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">See history</a>
                         @if ($followUp->enquiry->whatsapp_url)
                             <a href="{{ $followUp->enquiry->whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-emerald-200 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50">WhatsApp</a>
                         @endif

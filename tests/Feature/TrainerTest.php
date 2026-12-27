@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Batch;
 use App\Models\Branch;
 use App\Models\Enquiry;
 use App\Models\Gym;
@@ -579,4 +580,38 @@ test('members cannot manage trainers', function () {
     $this->actingAs($member)->get(route('gym.trainers.index'))->assertForbidden();
     $this->actingAs($member)->get(route('gym.trainers.create'))->assertForbidden();
     $this->actingAs($member)->post(route('gym.trainers.store'), trainerForm())->assertForbidden();
+});
+
+test('trainers can be starred and unstarred from the list', function () {
+    $trainer = gymTrainer();
+
+    $this->actingAs($this->owner)->post(route('gym.trainers.bulk'), ['action' => 'star', 'ids' => [$trainer->id]])->assertSessionHasNoErrors();
+    expect($trainer->trainerProfile->fresh()->is_star)->toBeTrue();
+    $this->get(route('gym.trainers.index'))->assertSee('★ Star');
+
+    $this->post(route('gym.trainers.bulk'), ['action' => 'unstar', 'ids' => [$trainer->id]]);
+    expect($trainer->trainerProfile->fresh()->is_star)->toBeFalse();
+});
+
+test('delete and migrate hands members and batches to the chosen trainer', function () {
+    $leaving = gymTrainer();
+    $taking = gymTrainer();
+    $member = Enquiry::factory()->for($this->branch)->create(['assigned_trainer_id' => $leaving->id]);
+    $batch = Batch::factory()->create(['branch_id' => $this->branch->id]);
+    $batch->trainers()->attach([$leaving->id, $taking->id]);
+
+    $this->actingAs($this->owner)->post(route('gym.trainers.bulk'), ['action' => 'delete_migrate', 'ids' => [$leaving->id], 'migrate_to' => $taking->id])->assertSessionHasNoErrors();
+
+    expect($member->fresh()->assigned_trainer_id)->toBe($taking->id)
+        ->and($batch->trainers()->pluck('users.id')->all())->toBe([$taking->id])
+        ->and($leaving->trainerProfile->fresh()->isActive())->toBeFalse();
+});
+
+test('delete and migrate needs a trainer of this gym to take over', function () {
+    $leaving = gymTrainer();
+    $outsider = gymTrainer(gym: Gym::factory()->create());
+
+    $this->actingAs($this->owner)->post(route('gym.trainers.bulk'), ['action' => 'delete_migrate', 'ids' => [$leaving->id], 'migrate_to' => $outsider->id])->assertSessionHasErrors('migrate_to');
+
+    expect($leaving->trainerProfile->fresh()->isActive())->toBeTrue();
 });

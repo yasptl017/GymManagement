@@ -105,6 +105,7 @@ class SmsController extends Controller
         return view('gym.messaging.bulk', [
             'channel' => 'sms', 'configured' => $account->exists && $account->credential('auth_key') !== null,
             'defaultTemplate' => $account->setting('templates')['bulk'] ?? null, 'selectedBranch' => $context->selected(),
+            'audiences' => MessageCenter::audiencesWithCounts($context->gymOrFail(), $context->inScope()->pluck('id')),
         ]);
     }
 
@@ -115,9 +116,9 @@ class SmsController extends Controller
         if (! $account->exists || ! $account->credential('auth_key')) {
             return back()->withErrors(['audience' => 'Save your MSG91 settings before sending SMS.'])->withInput();
         }
-        $recipients = MessageCenter::recipients($gym, $request->validated('audience'), $context->inScope()->pluck('id'));
+        $recipients = $request->recipients();
         if ($recipients->isEmpty()) {
-            return back()->withErrors(['audience' => 'No one in this group has a mobile number.'])->withInput();
+            return back()->withErrors([$request->validated('input_method') === 'manual' ? 'mobiles' : 'audience' => $request->validated('input_method') === 'manual' ? 'None of these is a valid mobile number.' : 'No one in this group has a mobile number.'])->withInput();
         }
         $variables = array_filter($request->validated('variables', []), fn (?string $value): bool => filled($value));
         MessageCenter::queue($gym, 'sms', 'BULK', $recipients, $request->validated('body'), ['template_id' => $request->validated('template_id'), 'variables' => $variables], $request->user(),

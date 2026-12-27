@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Models\BiometricCommand;
 use App\Models\BiometricDevice;
 use App\Models\Enquiry;
+use App\Models\FitnessCenterSetting;
 use App\Models\MemberAttendance;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -204,29 +206,64 @@ class BiometricSync
     }
 
     /**
-     * Block members whose membership has run out on devices that enforce expiry, and let renewed members back in.
+     * Block members on devices that enforce access, and let them back in once they may train again.
+     *
+     * A branch enforces access when one of its devices has the expiry rule or its Extended Biometric
+     * settings block expired memberships. Those settings can also block a balance due or a frozen
+     * subscription, and decide whether a personal training plan alone opens the door.
      *
      * @return array{blocked: int, unblocked: int}
      */
     public static function enforceExpiry(): array
     {
         $result = ['blocked' => 0, 'unblocked' => 0];
-        $branchIds = BiometricDevice::query()->where('expiry_rule', true)->distinct()->pluck('branch_id');
+        $settings = FitnessCenterSetting::query()->get(['branch_id', 'settings'])
+            ->mapWithKeys(fn (FitnessCenterSetting $record): array => [$record->branch_id => $record->settings['extended-biometric-manager'] ?? []]);
+        $branchIds = BiometricDevice::query()->where('expiry_rule', true)->distinct()->pluck('branch_id')
+            ->merge($settings->filter(fn (array $page): bool => (bool) ($page['block_expired'] ?? false))->keys())
+            ->unique()->values();
 
-        $running = fn ($query) => $query->whereNull('cancelled_at')->whereNull('archived_at')->whereDate('start_date', '<=', today())->whereDate('end_date', '>=', today());
-
-        Enquiry::query()->whereIn('branch_id', $branchIds)->where('biometric_status', 'added')
-            ->whereDoesntHave('subscriptions', $running)->each(function (Enquiry $member) use (&$result): void {
-                self::queue($member, 'block', null, 'expired');
-                $result['blocked']++;
-            });
-
-        Enquiry::query()->whereIn('branch_id', $branchIds)->where('biometric_status', 'expired')
-            ->whereHas('subscriptions', $running)->each(function (Enquiry $member) use (&$result): void {
-                self::queue($member, 'unblock');
-                $result['unblocked']++;
+        Enquiry::query()->whereIn('branch_id', $branchIds)->whereIn('biometric_status', ['added', 'expired'])
+            ->with(['subscriptions' => fn ($query) => $query->whereNull('cancelled_at')->whereNull('archived_at')->whereDate('start_date', '<=', today())->whereDate('end_date', '>=', today())->with('membershipPlan')])
+            ->each(function (Enquiry $member) use (&$result, $settings): void {
+                $blocked = ! self::mayEnter($member, $settings->get($member->branch_id, []));
+                if ($blocked && $member->biometric_status === 'added') {
+                    self::queue($member, 'block', null, 'expired');
+                    $result['blocked']++;
+                } elseif (! $blocked && $member->biometric_status === 'expired') {
+                    self::queue($member, 'unblock');
+                    $result['unblocked']++;
+                }
             });
 
         return $result;
+    }
+
+    /**
+     * Whether one of the member's running subscriptions lets them in under the branch's settings.
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    private static function mayEnter(Enquiry $member, array $settings): bool
+    {
+        return $member->subscriptions->contains(function (Subscription $subscription) use ($settings): bool {
+            $isPersonalTraining = in_array(MembershipPlanOptions::PersonalTrainingCategory, $subscription->membershipPlan?->categories ?? [], true);
+            if ($isPersonalTraining && array_key_exists('allow_pt', $settings) && ! $settings['allow_pt']) {
+                return false;
+            }
+            if (($settings['block_balance'] ?? false) && (float) $subscription->balance > 0) {
+                return false;
+            }
+            if ($settings['block_frozen'] ?? false) {
+                foreach ($subscription->account_data['freezes'] ?? [] as $freeze) {
+                    $from = Carbon::parse($freeze['from']);
+                    if (today()->betweenIncluded($from, $from->copy()->addDays(max(1, (int) $freeze['days']) - 1))) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        });
     }
 }

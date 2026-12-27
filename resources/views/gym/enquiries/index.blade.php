@@ -169,7 +169,7 @@
                     <x-form.select name="date_basis" label="Filter by Date" :options="['created' => 'By Created Date', 'follow_up' => 'By Follow up Date']" :value="$filter->get('date_basis', 'created')" :placeholder="null" />
                     <fieldset class="flex flex-col gap-1.5">
                         <legend class="mb-1.5 text-sm font-medium text-slate-700">Interested In</legend>
-                        @foreach (EnquiryOptions::for('interest') as $value => $label)
+                        @foreach (\App\Support\MembershipPlanOptions::offered() as $value => $label)
                             <label class="flex items-center gap-2 text-sm text-slate-700">
                                 <input type="checkbox" name="interested_in[]" value="{{ $value }}" @checked(in_array($value, $filter->get('interested_in', []), true)) class="size-4 rounded accent-indigo-600">
                                 {{ $label }}
@@ -194,6 +194,8 @@
                 <button type="button" data-whatsapp-open data-requires-selection disabled class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">
                     <x-admin.icon name="chat" class="size-4" /> Send Customized WhatsApp
                 </button>
+                <button type="button" data-dialog-open="sms-dialog" data-requires-selection disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Send SMS</button>
+                <button type="button" data-dialog-open="notification-dialog" data-requires-selection disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Send Notification</button>
                 <button type="submit" name="action" value="mark_tapped" data-requires-selection disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Mark as Tapped</button>
                 <button type="submit" name="action" value="deactivate" data-requires-selection data-confirm="Are you sure you want to deactivate the selected enquiries?" disabled class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">Deactivate</button>
             @endif
@@ -358,4 +360,5 @@
     @include('gym.enquiries.partials.follow-up-dialog')
 
     @include('gym.enquiries.partials.whatsapp-dialog')
+    @include('gym.enquiries.partials.message-dialogs')
 </x-layouts.admin>
