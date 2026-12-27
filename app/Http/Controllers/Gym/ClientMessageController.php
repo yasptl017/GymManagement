@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Gym;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ClientMessageMail;
 use App\Models\AppNotification;
 use App\Models\Enquiry;
 use App\Support\BranchContext;
@@ -10,6 +11,7 @@ use App\Support\MessageCenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 /**
@@ -18,7 +20,7 @@ use Illuminate\Validation\Rule;
 class ClientMessageController extends Controller
 {
     /** @var array<string, string> */
-    public const array CHANNELS = ['whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'notification' => 'Notification'];
+    public const array CHANNELS = ['whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'notification' => 'Notification', 'email' => 'Email'];
 
     public function __invoke(Request $request, BranchContext $context): RedirectResponse
     {
@@ -27,8 +29,10 @@ class ClientMessageController extends Controller
             'enquiry_id' => ['nullable', 'integer'],
             'ids' => ['required_without:enquiry_id', 'array', 'max:500'],
             'ids.*' => ['integer'],
-            'message' => ['required', 'string', 'max:'.($request->input('channel') === 'notification' ? 160 : 1000)],
-            'title' => ['required_if:channel,notification', 'nullable', 'string', 'max:100'],
+            'message' => ['required', 'string', 'max:'.match ($request->input('channel')) {
+                'notification' => 160, 'email' => 5000, default => 1000
+            }],
+            'title' => ['required_if:channel,notification', 'required_if:channel,email', 'nullable', 'string', 'max:100'],
             'template_id' => ['required_if:channel,sms', 'nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9]+$/'],
         ], ['template_id.regex' => 'MSG91 template IDs have only letters and digits.', 'ids.required_without' => 'Select at least one client.']);
 
@@ -49,6 +53,18 @@ class ClientMessageController extends Controller
             });
 
             return back()->with('status', 'Notification sent to '.$clients->count().' '.str('client')->plural($clients->count()).'. They see it once they install your app.');
+        }
+
+        if ($data['channel'] === 'email') {
+            $emailable = $clients->filter(fn (Enquiry $client): bool => filter_var($client->customer_email, FILTER_VALIDATE_EMAIL) !== false)->unique('customer_email');
+            if ($emailable->isEmpty()) {
+                return back()->withErrors(['message' => 'None of the selected clients has an email address.']);
+            }
+            foreach ($emailable as $client) {
+                Mail::to($client->customer_email)->queue(new ClientMessageMail($data['title'], $data['message'], $client->customer_name, $gym->name));
+            }
+
+            return back()->with('status', 'Email sent to '.$emailable->count().' '.str('client')->plural($emailable->count()).'.');
         }
 
         if ($data['channel'] === 'whatsapp' && ! MessageCenter::whatsappConnected($gym)) {

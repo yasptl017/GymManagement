@@ -46,6 +46,37 @@
         </table>
     </div>
     {{ $items->links() }}
+    @if ($deviceOptions !== [])
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="text-base font-semibold text-slate-900">Perform Device Operations</h2>
+            <form method="POST" action="{{ route('gym.fitness-center.devices.operate') }}" class="mt-3 flex flex-wrap items-end gap-3">
+                @csrf
+                <x-form.select name="device_id" label="Select Device" :options="$deviceOptions" placeholder="Select Devices" required />
+                <x-form.select name="operation" label="Select Device Operation" :options="\App\Support\BiometricSync::DEVICE_OPERATIONS" placeholder="Select Device Operation" required />
+                <button data-confirm="Perform this operation on the device?" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Perform Operations On Device</button>
+            </form>
+        </section>
+        <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <h2 class="border-b border-slate-200 px-5 py-4 text-base font-semibold text-slate-900">Command Log Details</h2>
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="p-3">Queued</th><th class="p-3">Device</th><th class="p-3">Operation</th><th class="p-3">Member</th><th class="p-3">Status</th><th class="p-3">Result</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($commandLog as $command)
+                        <tr>
+                            <td class="p-3 whitespace-nowrap">{{ $command->created_at->format('d M Y, g:i A') }}</td>
+                            <td class="p-3">{{ $command->device?->name }}</td>
+                            <td class="p-3">{{ \App\Support\BiometricSync::DEVICE_OPERATIONS[$command->action] ?? \App\Support\MemberProfileOptions::BIOMETRIC_ACTIONS[$command->action]['label'] ?? $command->action }}</td>
+                            <td class="p-3">{{ $command->member?->customer_name ?? '—' }}</td>
+                            <td class="p-3">{{ ucfirst($command->status) }}</td>
+                            <td class="p-3">{{ $command->result ?? '—' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="p-8 text-center text-slate-500">No device commands yet.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </section>
+    @endif
     <form id="editor" method="POST" action="{{ $editing ? route('gym.fitness-center.devices.update', $editing) : route('gym.fitness-center.devices.store') }}" class="flex flex-col gap-4">
         @csrf @if ($editing) @method('PUT') @endif
         <x-form.section :title="$editing ? 'Edit Biometric Device' : 'Add Biometric Device'" description="Device commands and attendance sync require a connected provider." icon="settings">

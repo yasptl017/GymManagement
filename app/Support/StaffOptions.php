@@ -376,7 +376,7 @@ class StaffOptions
                             ->whereNull('deactivated_at')->whereHas('branches', fn (Builder $branches) => $branches->whereIn('branches.id', $ids)));
                     })->orWhere(function (Builder $query) use ($ids): void {
                         $query->where('role', UserRole::Trainer)->whereHas('trainerProfile', fn (Builder $profiles) => $profiles
-                            ->whereNull('deactivated_at')->whereIn('branch_id', $ids));
+                            ->whereNull('deactivated_at')->atBranches($ids));
                     });
                 });
             });

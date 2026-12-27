@@ -30,7 +30,7 @@ class SaveClientTransformationRequest extends FormRequest
         $context = app(BranchContext::class);
         $trainers = User::query()->where('gym_id', $context->gymOrFail()->id)
             ->where('role', UserRole::Trainer)
-            ->whereHas('trainerProfile', fn ($query) => $query->where('branch_id', $this->integer('branch_id')))
+            ->whereHas('trainerProfile', fn ($query) => $query->atBranches([$this->integer('branch_id')]))
             ->pluck('id');
 
         return [

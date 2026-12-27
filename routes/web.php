@@ -31,6 +31,7 @@ use App\Http\Controllers\Gym\ClientAnalysisController;
 use App\Http\Controllers\Gym\ClientDatabaseController;
 use App\Http\Controllers\Gym\ClientMessageController;
 use App\Http\Controllers\Gym\ClientReferralController;
+use App\Http\Controllers\Gym\ClientTransferController;
 use App\Http\Controllers\Gym\ClientTransformationController;
 use App\Http\Controllers\Gym\CollectionReportController;
 use App\Http\Controllers\Gym\ComboOfferController;
@@ -162,6 +163,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/payroll/{payroll}/paid', [AccountPayrollController::class, 'paid'])->name('payroll.paid');
             Route::delete('/payroll/{payroll}', [AccountPayrollController::class, 'destroy'])->name('payroll.destroy');
             Route::get('/registers/{register}', [AccountRegisterController::class, 'index'])->name('registers.index');
+            Route::post('/registers/{register}/reminders', [AccountRegisterController::class, 'reminders'])->whereIn('register', ['balance-due-register', 'expired-membership-register'])->middleware('throttle:10,1')->name('registers.reminders');
             Route::get('/subscriptions/{subscription}', [AccountRegisterController::class, 'show'])->name('subscriptions.show');
             Route::put('/subscriptions/{subscription}/details', [AccountRegisterController::class, 'details'])->name('subscriptions.details');
             Route::put('/subscriptions/{subscription}', [AccountRegisterController::class, 'update'])->name('subscriptions.update');
@@ -206,6 +208,7 @@ Route::middleware('auth')->group(function () {
             Route::put('/announcements/{kind}/{announcement}', [CenterAnnouncementController::class, 'update'])->whereIn('kind', ['holidays', 'notices', 'rules'])->name('announcements.update');
             Route::delete('/announcements/{kind}/{announcement}', [CenterAnnouncementController::class, 'destroy'])->whereIn('kind', ['holidays', 'notices', 'rules'])->name('announcements.destroy');
             Route::resource('equipment', EquipmentController::class)->only(['index', 'store', 'update', 'destroy']);
+            Route::post('/devices/operations', [BiometricDeviceController::class, 'operate'])->middleware('throttle:10,1')->name('devices.operate');
             Route::resource('devices', BiometricDeviceController::class)->only(['index', 'store', 'update', 'destroy']);
             Route::get('/feedback', [CenterFeedbackController::class, 'index'])->name('feedback.index');
             Route::post('/feedback', [CenterFeedbackController::class, 'store'])->name('feedback.store');
@@ -243,6 +246,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/members/import/incorrect-entries', [MemberImportController::class, 'destroyErrors'])->name('members.import.destroy');
         Route::get('/members/clients', [ClientDatabaseController::class, 'index'])->name('members.clients');
         Route::get('/members/clients/export', [ClientDatabaseController::class, 'export'])->name('members.clients.export');
+        Route::post('/members/clients/transfer', ClientTransferController::class)->name('members.clients.transfer');
         Route::get('/members/other-branch', OtherBranchMemberController::class)->name('members.other-branch');
         Route::get('/members/referrals', ClientReferralController::class)->name('members.referrals');
         Route::get('/members/feedback', [MemberFeedbackController::class, 'index'])->name('members.feedback');
@@ -348,6 +352,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/staff/{staff}/photo', [StaffController::class, 'photo'])->name('staff.photo');
         Route::delete('/staff/{staff}/attendance', [StaffAttendanceController::class, 'destroy'])->name('staff.attendance.destroy');
         Route::get('/trainers', [TrainerController::class, 'index'])->name('trainers.index');
+        Route::get('/trainers/import', [TrainerController::class, 'import'])->name('trainers.import');
         Route::get('/trainer-leave-requests', [TrainerLeaveRequestController::class, 'index'])->name('leave-requests.index');
         Route::patch('/trainer-leave-requests', [TrainerLeaveRequestController::class, 'update'])->name('leave-requests.update');
         Route::get('/transformations', [ClientTransformationController::class, 'index'])->name('transformations.index');

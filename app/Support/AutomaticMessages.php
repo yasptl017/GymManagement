@@ -12,6 +12,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The automatic SMS (MSG91) and WhatsApp (linked number) messages switched on in each gym's settings:
@@ -124,6 +125,28 @@ class AutomaticMessages
                 ->map(fn (Subscription $subscription): array => $forSubscription((string) $subscription->id)($subscription)),
             default => collect(),
         };
+    }
+
+    /**
+     * Send WhatsApp Reminders from a register: the gym's balance due or expiry template, filled in for each picked subscription.
+     *
+     * @param  Collection<int, Subscription>  $subscriptions
+     */
+    public static function remind(Gym $gym, string $automation, Collection $subscriptions): int
+    {
+        $account = MessagingAccount::for($gym, 'ultramsg');
+        $template = MessagingOptions::withDefaults($account->settings ?? [], true)['templates'][$automation] ?? null;
+        if (blank($template)) {
+            return 0;
+        }
+        $run = (string) Str::uuid();
+
+        return self::send($gym, 'whatsapp', $automation, $template, $subscriptions
+            ->filter(fn (Subscription $subscription): bool => $subscription->member !== null && filled($subscription->member->mobile))
+            ->map(fn (Subscription $subscription): array => [
+                'key' => 'manual:'.$run.':'.$subscription->id, 'client' => $subscription->member, 'plan' => $subscription->plan_name,
+                'end_date' => $subscription->end_date->format('d M Y'), 'balance' => '₹'.$subscription->balance,
+            ])->values());
     }
 
     /**

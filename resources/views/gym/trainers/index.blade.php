@@ -81,6 +81,32 @@
             <button type="submit" name="action" value="star" data-requires-selection disabled class="{{ $buttonClass }} border-amber-200 text-amber-700 hover:bg-amber-50">Star Trainer</button>
             <button type="submit" name="action" value="unstar" data-requires-selection disabled class="{{ $buttonClass }} border-slate-300 text-slate-700 hover:bg-slate-50">Remove Star</button>
             <button type="button" data-dialog-open="migrate-dialog" data-requires-selection disabled class="{{ $buttonClass }} border-rose-200 text-rose-600 hover:bg-rose-50">Delete &amp; Migrate</button>
+            @if (count($copyBranches) > 1)
+                <button type="button" data-dialog-open="copy-dialog" data-requires-selection disabled class="{{ $buttonClass }} border-slate-300 text-slate-700 hover:bg-slate-50">Copy To Branch</button>
+            @endif
+            @if ($canImport)
+                <a href="{{ route('gym.trainers.import') }}" class="{{ $buttonClass }} border-slate-300 text-slate-700 hover:bg-slate-50">Import Trainer</a>
+            @endif
+
+            @if (count($copyBranches) > 1)
+                <dialog id="copy-dialog" @if ($errors->has('copy_branches') || $errors->has('copy_branches.*')) data-open-on-load @endif aria-labelledby="copy-title" class="m-auto w-full max-w-md rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40">
+                    <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                        <h2 id="copy-title" class="text-base font-semibold text-slate-900">Copy Trainer(s) To Branch</h2>
+                        <button type="button" data-dialog-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close"><x-admin.icon name="x" class="size-5" /></button>
+                    </div>
+                    <fieldset class="flex flex-col gap-2 p-5">
+                        <legend class="mb-2 text-sm text-slate-500">Copy the <span data-selected-count>0</span> selected trainer(s) to one or more branches. They keep their own branch and also appear at these.</legend>
+                        @foreach ($copyBranches as $branchId => $branchName)
+                            <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="copy_branches[]" value="{{ $branchId }}" class="size-4 rounded border-slate-300 accent-indigo-600"> {{ $branchName }}</label>
+                        @endforeach
+                        @error('copy_branches')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                    </fieldset>
+                    <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
+                        <button type="button" data-dialog-close class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+                        <button type="submit" name="action" value="copy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Copy</button>
+                    </div>
+                </dialog>
+            @endif
 
             <dialog id="migrate-dialog" @if ($errors->has('migrate_to')) data-open-on-load @endif aria-labelledby="migrate-title" class="m-auto w-full max-w-md rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40">
                 <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">

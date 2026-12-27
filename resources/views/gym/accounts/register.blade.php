@@ -12,7 +12,7 @@
     };
     $subscriptionRegisters = ['subscriptions-register', 'session-register', 'expired-membership-register', 'expired-session-register', 'balance-due-register', 'trial-register', 'course-orders', 'recurring-payments-register'];
     $followUpRegisters = ['expired-membership-register', 'expired-session-register', 'balance-due-register'];
-    $messaging = in_array($register, ['receipt-register', 'balance-due-register', 'expired-membership-register', 'expired-session-register'], true);
+    $messaging = in_array($register, ['receipt-register', 'cash-register', 'session-register', 'balance-due-register', 'expired-membership-register', 'expired-session-register', 'receipt-register-log'], true);
     $bulkButton = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
     $hasAction = in_array('Action', $definition['columns'], true) || in_array('Action !', $definition['columns'], true);
 @endphp
@@ -28,6 +28,9 @@
             @endif
             @if($definition['csv'])
                 <a href="{{ route('gym.accounts.registers.index', ['register' => $register, ...request()->query(), 'export' => 'csv']) }}" class="{{ $button }}">Export to CSV</a>
+                @if($register === 'recorded-session-register')
+                    <a href="{{ route('gym.accounts.registers.index', ['register' => $register, ...request()->query(), 'export' => 'incentives']) }}" class="{{ $button }}">Export Incentives CSV</a>
+                @endif
             @endif
             <a href="{{ route('gym.accounts.registers.index', ['register' => $register, ...request()->query(), 'export' => 'print']) }}" target="_blank" rel="noopener" class="{{ $button }}">Print / PDF</a>
         </div>
@@ -105,6 +108,9 @@
                     @case('course_type')
                         <x-form.select name="course_type" label="Course Type" :options="['free' => 'FREE', 'paid' => 'PAID']" :value="request('course_type')" placeholder="Select Course Type" />
                         @break
+                    @case('batch_id')
+                        <x-form.select name="batch_id" label="Batch" :options="$options['batches']" :value="request('batch_id')" placeholder="Batch List" />
+                        @break
                     @case('coupon_id')
                         <x-form.select name="coupon_id" label="Coupon" :options="$options['coupons']" :value="request('coupon_id')" placeholder="All Coupon" />
                         @break
@@ -121,6 +127,12 @@
                     <button type="button" data-whatsapp-open data-requires-selection disabled class="{{ $bulkButton }}">Send Customized WhatsApp</button>
                     <button type="button" data-dialog-open="sms-dialog" data-requires-selection disabled class="{{ $bulkButton }}">Send SMS</button>
                     <button type="button" data-dialog-open="notification-dialog" data-requires-selection disabled class="{{ $bulkButton }}">Send Notification</button>
+                    @if(in_array($register, ['balance-due-register', 'expired-membership-register'], true))
+                        <form method="POST" action="{{ route('gym.accounts.registers.reminders', $register) }}" data-selection-form="rows">
+                            @csrf
+                            <button type="submit" data-requires-selection disabled class="{{ $bulkButton }}">Send WhatsApp Reminders</button>
+                        </form>
+                    @endif
                 </div>
             @endif
             @if($balanceDue !== null)

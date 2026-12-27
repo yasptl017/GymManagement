@@ -1,5 +1,6 @@
 <?php
 
+use App\Mail\ClientMessageMail;
 use App\Models\AppNotification;
 use App\Models\Branch;
 use App\Models\Enquiry;
@@ -8,6 +9,7 @@ use App\Models\MemberFeedback;
 use App\Models\MessageLog;
 use App\Models\MessagingAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
@@ -97,4 +99,20 @@ test('clients of another gym cannot be messaged', function () {
         ->post(route('gym.client-messages.store'), ['channel' => 'notification', 'ids' => [$this->asha->id, $foreign->id], 'title' => 'Hi', 'message' => 'Hi'])
         ->assertNotFound();
     expect(AppNotification::query()->count())->toBe(0);
+});
+
+test('send email reaches only the selected clients with an email address', function () {
+    Mail::fake();
+    $this->asha->update(['customer_email' => 'asha@example.com']);
+    $this->ravi->update(['customer_email' => null]);
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.client-messages.store'), ['channel' => 'email', 'ids' => [$this->asha->id, $this->ravi->id], 'title' => 'New batch timings', 'message' => 'Morning batch now starts at 6.'])
+        ->assertSessionHas('status', 'Email sent to 1 client.');
+
+    Mail::assertQueued(ClientMessageMail::class, fn (ClientMessageMail $mail): bool => $mail->hasTo('asha@example.com') && $mail->emailSubject === 'New batch timings');
+    Mail::assertQueuedCount(1);
+
+    $this->post(route('gym.client-messages.store'), ['channel' => 'email', 'ids' => [$this->ravi->id], 'message' => 'Hi'])->assertSessionHasErrors('title');
+    $this->post(route('gym.client-messages.store'), ['channel' => 'email', 'ids' => [$this->ravi->id], 'title' => 'Hi', 'message' => 'Hi'])->assertSessionHasErrors('message');
 });

@@ -65,6 +65,9 @@ class AccountRegisters
         if ($this->filters['bounced'] ?? false) {
             $q->where('is_bounced', true);
         }
+        if ($batch = $this->filters['batch_id'] ?? null) {
+            $q->whereHas('member', fn (Builder $member) => $member->where('batch_id', $batch));
+        }
         if ($service = $this->filters['service'] ?? null) {
             $q->whereHas('membershipPlan', fn (Builder $plan) => $plan->whereJsonContains('categories', $service));
         }
@@ -135,6 +138,9 @@ class AccountRegisters
             }
             if ($register === 'receipt-register-log') {
                 $this->filterReceiptCreator($q);
+                if ($mode = $this->filters['payment_mode'] ?? null) {
+                    $q->where('data->Mode', AccountOptions::PAYMENT_MODES[$mode] ?? $mode);
+                }
             }
             if (($coupon = $this->filters['coupon_id'] ?? null) && $register === 'coupon-code-register') {
                 $q->where('data->coupon_id', (int) $coupon);

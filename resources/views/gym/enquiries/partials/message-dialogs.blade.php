@@ -1,6 +1,6 @@
 {{--
-    SMS and app notification composers for the selected rows ([data-select-row], or their data-client-id),
-    opened with data-dialog-open="sms-dialog" / "notification-dialog".
+    SMS, app notification and email composers for the selected rows ([data-select-row], or their data-client-id),
+    opened with data-dialog-open="sms-dialog" / "notification-dialog" / "email-dialog".
 --}}
 @php
     $messagingGym = app(\App\Support\BranchContext::class)->gym();
@@ -8,7 +8,7 @@
     $field = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none';
 @endphp
 
-@foreach (['sms' => ['sms-dialog', 'Send SMS', 'SMS Body', 'SMS reaches only numbers that are not on DND. The text must match your approved DLT template.', 1000], 'notification' => ['notification-dialog', 'Send Notification', 'Notification Body', 'Clients see the notification only once they install your app.', 160]] as $channel => [$dialogId, $dialogTitle, $bodyLabel, $dialogHint, $maxLength])
+@foreach (['sms' => ['sms-dialog', 'Send SMS', 'SMS Body', 'SMS reaches only numbers that are not on DND. The text must match your approved DLT template.', 1000], 'notification' => ['notification-dialog', 'Send Notification', 'Notification Body', 'Clients see the notification only once they install your app.', 160], 'email' => ['email-dialog', 'Send Email', 'Email Body', 'Only clients with an email address receive it.', 5000]] as $channel => [$dialogId, $dialogTitle, $bodyLabel, $dialogHint, $maxLength])
     <dialog id="{{ $dialogId }}" class="m-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm">
         <form method="POST" action="{{ route('gym.client-messages.store') }}" data-selection-form>
             @csrf
@@ -23,10 +23,10 @@
                 @if ($channel === 'sms' && ! $smsReady)
                     <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Save your MSG91 key in <a href="{{ route('gym.sms.settings') }}" class="font-medium underline">SMS Settings</a> before sending SMS.</p>
                 @endif
-                @if ($channel === 'notification')
+                @if ($channel === 'notification' || $channel === 'email')
                     <div class="flex flex-col gap-1.5">
-                        <label for="notification_title" class="text-sm font-medium text-slate-700">Notification title <span class="text-rose-500">*</span></label>
-                        <input id="notification_title" name="title" type="text" maxlength="100" required class="{{ $field }}" placeholder="Short and clear">
+                        <label for="{{ $channel }}_title" class="text-sm font-medium text-slate-700">{{ $channel === 'email' ? 'Email Subject' : 'Notification title' }} <span class="text-rose-500">*</span></label>
+                        <input id="{{ $channel }}_title" name="title" type="text" maxlength="100" required class="{{ $field }}" placeholder="Short and clear">
                     </div>
                 @else
                     <div class="flex flex-col gap-1.5">

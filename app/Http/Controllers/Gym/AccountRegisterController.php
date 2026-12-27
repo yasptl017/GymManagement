@@ -9,21 +9,26 @@ use App\Mail\SubscriptionReceiptMail;
 use App\Models\AccountEvent;
 use App\Models\AccountReceipt;
 use App\Models\AccountSession;
+use App\Models\Batch;
 use App\Models\Subscription;
 use App\Support\AccountOptions;
 use App\Support\AccountRegisters;
 use App\Support\AccountTransactions;
+use App\Support\AutomaticMessages;
 use App\Support\BranchContext;
 use App\Support\Csv;
 use App\Support\MembershipPlanOptions;
 use App\Support\MessageCenter;
 use App\Support\StaffAccess;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -48,6 +53,9 @@ class AccountRegisterController extends Controller
         if ($request->input('export') === 'print') {
             return view('gym.accounts.print-register', ['title' => $definition['title'], 'columns' => $columns, 'rows' => $query->get()->map(fn ($item) => $report->row($item))]);
         }
+        if ($request->input('export') === 'incentives' && $register === 'recorded-session-register') {
+            return $this->incentivesCsv($query);
+        }
         if ($request->input('export') === 'csv') {
             return response()->streamDownload(function () use ($query, $report, $columns): void {
                 $out = fopen('php://output', 'w');
@@ -70,6 +78,50 @@ class AccountRegisterController extends Controller
     }
 
     /**
+     * Send WhatsApp Reminders: the balance due or expiry WhatsApp template to the picked subscriptions' members.
+     */
+    public function reminders(Request $request, string $register, BranchContext $context): RedirectResponse
+    {
+        $automation = ['balance-due-register' => 'balance_due', 'expired-membership-register' => 'after_expiry'][$register] ?? abort(404);
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:500'], 'ids.*' => ['integer']], ['ids.required' => 'Select at least one subscription.']);
+        $gym = $context->gymOrFail();
+        if (! MessageCenter::whatsappConnected($gym)) {
+            return back()->withErrors(['ids' => 'Link a WhatsApp number in the QR Manager to send reminders.']);
+        }
+        $subscriptions = (new AccountRegisters([], $context))->subscriptions()->whereKey($data['ids'])->with('member')->get();
+        $sent = AutomaticMessages::remind($gym, $automation, $subscriptions);
+
+        return back()->with('status', $sent.' WhatsApp '.Str::plural('reminder', $sent).' queued.');
+    }
+
+    /**
+     * Export Incentives CSV: the recorded sessions in the filters, counted per trainer, to work out PT incentives.
+     *
+     * @param  Builder<Model>  $query
+     */
+    private function incentivesCsv(Builder $query): StreamedResponse
+    {
+        $totals = [];
+        foreach ($query->lazy(500) as $session) {
+            $name = $session->trainer?->name ?? 'No trainer';
+            $totals[$name] ??= ['sessions' => 0, 'show' => 0, 'no_show' => 0, 'clients' => []];
+            $totals[$name]['sessions']++;
+            $totals[$name][$session->attended ? 'show' : 'no_show']++;
+            $totals[$name]['clients'][$session->subscription?->enquiry_id] = true;
+        }
+        ksort($totals);
+
+        return response()->streamDownload(function () use ($totals): void {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Trainer Name', 'Recorded Sessions', 'Client Show', 'Client No Show', 'Clients'], escape: '');
+            foreach ($totals as $name => $total) {
+                fputcsv($out, [Csv::safeCell($name), $total['sessions'], $total['show'], $total['no_show'], count($total['clients'])], escape: '');
+            }
+            fclose($out);
+        }, 'session-incentives.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
      * The people, plans, services and coupons the register filters offer.
      *
      * @return array{people: array<int, string>, trainers: array<int, string>, plans: array<int, string>, services: array<string, string>, coupons: array<int, string>}
@@ -84,10 +136,11 @@ class AccountRegisterController extends Controller
 
         return [
             'people' => $people->all(),
-            'trainers' => $gym->staff()->whereHas('trainerProfile', fn ($q) => $q->whereIn('branch_id', $context->branches()->pluck('id')))->orderBy('name')->pluck('name', 'id')->all(),
+            'trainers' => $gym->staff()->whereHas('trainerProfile', fn ($q) => $q->atBranches($context->branches()->pluck('id')))->orderBy('name')->pluck('name', 'id')->all(),
             'plans' => $gym->membershipPlans()->orderBy('name')->pluck('name', 'id')->all(),
             'services' => MembershipPlanOptions::offered($gym),
             'coupons' => $gym->coupons()->orderBy('name')->pluck('name', 'id')->all(),
+            'batches' => Batch::query()->whereIn('branch_id', $context->inScope()->pluck('id'))->orderBy('name')->pluck('name', 'id')->all(),
         ];
     }
 

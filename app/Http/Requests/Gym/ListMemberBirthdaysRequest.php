@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Gym;
 
 use App\Support\BranchContext;
+use App\Support\ClientFilter;
+use App\Support\Demographics;
 use App\Support\EnquiryOptions;
 use App\Support\MemberBirthdayFilter;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -37,6 +39,9 @@ class ListMemberBirthdaysRequest extends FormRequest
             'member_status' => ['nullable', Rule::in(array_keys(MemberBirthdayFilter::MEMBER_STATUSES))],
             'client_rep' => ['nullable', Rule::in($ids($branchContext->employees()))],
             'assigned_trainer' => ['nullable', Rule::in($ids($branchContext->employees()))],
+            'segment' => ['nullable', Rule::in(array_keys(ClientFilter::SEGMENTS))],
+            'age_band' => ['nullable', Rule::in(EnquiryOptions::keys('age_band'))],
+            'level' => ['nullable', Rule::in(array_map('strval', array_keys(Demographics::LEVELS)))],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ];

@@ -117,3 +117,22 @@ test('branches that enforce nothing leave members alone', function () {
 
     expect($this->member->fresh()->biometric_status)->toBe('added');
 });
+
+test('device operations queue device commands, reset the log stamp and unblock active members', function () {
+    Subscription::factory()->create(['branch_id' => $this->branch->id, 'enquiry_id' => $this->member->id, 'start_date' => '2026-12-01', 'end_date' => '2027-01-31']);
+    Enquiry::factory()->for($this->branch)->create();
+    $this->device->forceFill(['last_log_stamp' => 99])->save();
+    $this->actingAs($this->gym->owner);
+    $operate = fn (string $operation) => $this->post(route('gym.fitness-center.devices.operate'), ['device_id' => $this->device->id, 'operation' => $operation]);
+
+    $operate('restart')->assertSessionHas('status', 'Restart Biometric Device queued for '.$this->device->name.'.');
+    $operate('reset_op_stamp')->assertRedirect();
+    $operate('unblock_active')->assertSessionHas('status', '1 active member queued to be unblocked on '.$this->device->name.'.');
+
+    expect(BiometricCommand::query()->orderBy('id')->pluck('command')->all())->toHaveCount(2)
+        ->sequence(fn ($command) => $command->toBe('REBOOT'), fn ($command) => $command->toStartWith('DATA UPDATE USERINFO PIN='.$this->member->id))
+        ->and($this->device->fresh()->last_log_stamp)->toBe(0);
+
+    $this->get(route('gym.fitness-center.devices.index'))->assertSee('Perform Operations On Device')->assertSee('Restart Biometric Device');
+    $this->post(route('gym.fitness-center.devices.operate'), ['device_id' => BiometricDevice::factory()->create()->id, 'operation' => 'restart'])->assertNotFound();
+});

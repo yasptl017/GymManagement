@@ -51,6 +51,7 @@ class AccountFilterRequest extends FormRequest
             'bounced' => ['nullable', 'boolean'],
             'plan_id' => ['nullable', 'integer', Rule::exists('membership_plans', 'id')->where('gym_id', $gymId)],
             'service' => ['nullable', 'string', 'max:100'],
+            'batch_id' => ['nullable', 'integer', Rule::exists('batches', 'id')->whereIn('branch_id', $branchIds)],
             'created_by' => ['nullable', 'integer'],
             'client_rep' => ['nullable', 'integer'],
             'actor_id' => ['nullable', 'integer'],
@@ -67,7 +68,7 @@ class AccountFilterRequest extends FormRequest
             'category' => ['nullable', Rule::in(array_keys(AccountOptions::CATEGORIES))],
             'branch_id' => ['nullable', 'integer', Rule::in($branchIds)],
             'page' => ['nullable', 'integer', 'min:1'],
-            'export' => ['nullable', Rule::in(['csv', 'print'])],
+            'export' => ['nullable', Rule::in(['csv', 'print', 'incentives'])],
             'report' => ['nullable', Rule::in(['receipts', 'sales', 'updated'])],
         ];
     }

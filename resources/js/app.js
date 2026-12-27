@@ -585,6 +585,7 @@ document.addEventListener('click', (event) => {
 
 // Composer forms for the selected rows -----------------------------------------
 // [data-selection-form] sends the checked [data-select-row] values as ids[] unless it names one enquiry_id.
+// Rows send their data-client-id when they have one; [data-selection-form="rows"] sends the row values instead.
 
 document.addEventListener('submit', (event) => {
     const form = event.target.closest('[data-selection-form]');
@@ -599,7 +600,7 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
-    const ids = new Set([...document.querySelectorAll('[data-select-row]:checked')].map((box) => box.dataset.clientId ?? box.value));
+    const ids = new Set([...document.querySelectorAll('[data-select-row]:checked')].map((box) => (form.dataset.selectionForm === 'rows' ? box.value : box.dataset.clientId ?? box.value)));
 
     ids.forEach((id) => {
         const input = document.createElement('input');

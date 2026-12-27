@@ -91,6 +91,10 @@ class ClassBookingController extends Controller
             ? "The class is full: {$member->customer_name} is on the Class Waiting List."
             : "{$member->customer_name} booked into {$booking->batch->name}.";
 
+        if ($request->boolean('from_calendar')) {
+            return back()->with('status', $message);
+        }
+
         return redirect()->route('gym.classes.bookings.index', ['date' => $booking->class_date->toDateString(), 'batch' => $booking->batch_id])->with('status', $message);
     }
 

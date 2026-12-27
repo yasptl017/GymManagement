@@ -29,7 +29,9 @@ class TrainerBulkActionController extends Controller
         $gym = $branchContext->gymOrFail();
 
         $validated = $request->validate([
-            'action' => ['required', Rule::in(['check_in', 'check_out', 'add_time', 'activate', 'deactivate', 'star', 'unstar', 'delete_migrate'])],
+            'action' => ['required', Rule::in(['check_in', 'check_out', 'add_time', 'activate', 'deactivate', 'star', 'unstar', 'delete_migrate', 'copy', 'import'])],
+            'copy_branches' => ['exclude_unless:action,copy', 'required', 'array', 'min:1'],
+            'copy_branches.*' => ['integer', Rule::in($branchContext->branches()->pluck('id')->all())],
             'migrate_to' => ['exclude_unless:action,delete_migrate', 'required', 'integer', Rule::in($request->input('action') === 'delete_migrate' ? $branchContext->trainers()->pluck('id')->all() : [])],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
@@ -38,6 +40,7 @@ class TrainerBulkActionController extends Controller
         ], [
             'ids.required' => 'Select at least one trainer first.',
             'migrate_to.required' => 'Choose the trainer who takes over.',
+            'copy_branches.required' => 'Choose at least one branch to copy the trainers to.',
             'checked_in_at.required' => 'Enter the check in date and time.',
             'checked_out_at.required' => 'Enter the check out date and time.',
             'checked_out_at.after' => 'The check out time must be after the check in time.',
@@ -52,6 +55,8 @@ class TrainerBulkActionController extends Controller
             ->get();
 
         $recordedBy = $request->user()->id;
+        $importTo = $branchContext->selected();
+        abort_if($validated['action'] === 'import' && $importTo === null, 422, 'Select the branch to import the trainers into.');
 
         [$count, $verb] = match ($validated['action']) {
             'activate' => [$this->setActive($profiles->whereNotNull('deactivated_at'), true), 'activated'],
@@ -61,6 +66,8 @@ class TrainerBulkActionController extends Controller
             'add_time' => [$this->addTime($profiles, $recordedBy, $validated['checked_in_at'], $validated['checked_out_at']), 'given the added time'],
             'star' => [TrainerProfile::query()->whereKey($profiles->modelKeys())->update(['is_star' => true]), 'marked as star trainers'],
             'unstar' => [TrainerProfile::query()->whereKey($profiles->modelKeys())->update(['is_star' => false]), 'no longer star trainers'],
+            'copy' => [$this->share($profiles, $validated['copy_branches']), 'copied to the chosen branches'],
+            'import' => [$this->share($profiles, [$importTo->id]), 'imported to '.$importTo->name],
             'delete_migrate' => [$this->migrate($profiles->reject(fn (TrainerProfile $profile): bool => $profile->user_id === (int) $validated['migrate_to']), (int) $validated['migrate_to']), 'removed and their clients, batches, programs and plans moved over'],
         };
 
@@ -76,6 +83,25 @@ class TrainerBulkActionController extends Controller
         }
 
         return back()->with('status', $message);
+    }
+
+    /**
+     * Let the trainers work at more branches as well as their own (Copy Trainer(s) To Branch, Import Trainer).
+     *
+     * @param  Collection<int, TrainerProfile>  $profiles
+     * @param  list<int|string>  $branchIds
+     */
+    private function share(Collection $profiles, array $branchIds): int
+    {
+        $count = 0;
+        DB::transaction(function () use ($profiles, $branchIds, &$count): void {
+            foreach ($profiles as $profile) {
+                $added = $profile->sharedBranches()->syncWithoutDetaching(collect($branchIds)->map(fn ($id): int => (int) $id)->reject(fn (int $id): bool => $id === $profile->branch_id)->all())['attached'];
+                $count += $added === [] ? 0 : 1;
+            }
+        });
+
+        return $count;
     }
 
     /**

@@ -39,6 +39,9 @@
                 <x-form.select name="convertibility" label="Lead Type" :options="EnquiryOptions::for('convertibility')" :value="$filter->get('convertibility')" placeholder="All Convertibility" />
                 <x-form.select name="gender" label="Gender" :options="EnquiryOptions::for('gender')" :value="$filter->get('gender')" placeholder="All" />
                 <x-form.select name="source_promotion" label="Source of Promotion" :options="EnquiryOptions::for('source_promotion')" :value="$filter->get('source_promotion')" placeholder="All" />
+                <x-form.select name="segment" label="Member Status" :options="\App\Support\ClientFilter::SEGMENTS" :value="$filter->get('segment')" placeholder="All" />
+                <x-form.select name="age_band" label="Members by Age" :options="EnquiryOptions::for('age_band')" :value="$filter->get('age_band')" placeholder="All Ages" />
+                <x-form.select name="level" label="Members by Level" :options="\App\Support\Demographics::LEVELS" :value="$filter->get('level')" placeholder="All Levels" />
                 <fieldset class="flex flex-col gap-1.5">
                     <legend class="mb-1.5 text-sm font-medium text-slate-700">Birth Date</legend>
                     <div class="flex items-center gap-2">

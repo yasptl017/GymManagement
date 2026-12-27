@@ -1,13 +1,16 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\AppNotification;
 use App\Models\BiometricDevice;
 use App\Models\Branch;
 use App\Models\CenterAnnouncement;
 use App\Models\CenterFeedback;
+use App\Models\Enquiry;
 use App\Models\Equipment;
 use App\Models\FitnessCenterSetting;
 use App\Models\Gym;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Support\BranchContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -424,4 +427,21 @@ test('test email uses the configured sender without a network connection in test
     $message = $mailer->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
     expect($message->getTo()[0]->getAddress())->toBe('recipient@example.test');
     expect($message->getFrom()[0]->getAddress())->toBe('sender@example.test');
+});
+
+test('send notification pushes active customer announcements to the members of their branch', function () {
+    $member = Enquiry::factory()->for($this->branch)->create();
+    Subscription::factory()->create(['branch_id' => $this->branch->id, 'enquiry_id' => $member->id]);
+    Enquiry::factory()->for($this->branch)->create();
+    $holiday = CenterAnnouncement::factory()->for($this->branch)->create(['kind' => 'holidays', 'audience' => 'customer', 'is_active' => true, 'title' => 'Diwali Holiday', 'description' => 'Gym closed on Diwali']);
+    $inactive = CenterAnnouncement::factory()->for($this->branch)->create(['kind' => 'holidays', 'audience' => 'customer', 'is_active' => false]);
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.fitness-center.announcements.bulk', 'holidays'), ['action' => 'notify', 'ids' => [$holiday->id, $inactive->id]])
+        ->assertRedirect(route('gym.fitness-center.announcements.index', 'holidays'))
+        ->assertSessionHas('status', '1 notification sent to 1 member. Inactive, trainer-only or empty-branch items were skipped.');
+
+    $notification = AppNotification::sole();
+    expect($notification)->title->toBe('Diwali Holiday')->body->toBe('Gym closed on Diwali')->branch_id->toBe($this->branch->id)
+        ->and($notification->recipients()->pluck('enquiries.id')->all())->toBe([$member->id]);
 });

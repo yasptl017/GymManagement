@@ -33,7 +33,7 @@ class ClientTransformationController extends Controller
                 ->when($trainerId, fn (Builder $query) => $query->where('trainer_id', $trainerId))
                 ->latest('id')->paginate(15)->appends($request->only('trainer')),
             'trainers' => User::query()->where('gym_id', $context->gymOrFail()->id)->where('role', UserRole::Trainer)
-                ->whereHas('trainerProfile', fn (Builder $query) => $query->whereIn('branch_id', $context->inScope()->pluck('id')))
+                ->whereHas('trainerProfile', fn (Builder $query) => $query->atBranches($context->inScope()->pluck('id')))
                 ->with('trainerProfile')->orderBy('name')->get(),
             'branches' => $context->inScope(),
             'selectedBranch' => $context->selected(),

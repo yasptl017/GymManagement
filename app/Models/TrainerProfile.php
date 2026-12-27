@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * A trainer's details. The trainer's login (name, email, password) lives on the user.
@@ -137,5 +138,37 @@ class TrainerProfile extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * The other branches the trainer was copied or imported to.
+     *
+     * @return BelongsToMany<Branch, $this>
+     */
+    public function sharedBranches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class)->withTimestamps();
+    }
+
+    /**
+     * Trainers who work at any of these branches: their own branch, or one they were copied to.
+     *
+     * @param  Builder<TrainerProfile>  $query
+     * @param  iterable<int>  $branchIds
+     */
+    public function scopeAtBranches(Builder $query, iterable $branchIds): void
+    {
+        $ids = collect($branchIds)->map(fn ($id): int => (int) $id)->all();
+
+        $query->where(fn (Builder $scope) => $scope->whereIn('branch_id', $ids)
+            ->orWhereHas('sharedBranches', fn (Builder $branches) => $branches->whereIn('branches.id', $ids)));
+    }
+
+    /**
+     * Whether the trainer works at the branch, as their own or a copied one.
+     */
+    public function worksAt(int $branchId): bool
+    {
+        return $this->branch_id === $branchId || $this->sharedBranches()->whereKey($branchId)->exists();
     }
 }

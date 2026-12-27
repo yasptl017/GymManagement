@@ -4,6 +4,7 @@ use App\Enums\UserRole;
 use App\Models\Branch;
 use App\Models\Enquiry;
 use App\Models\Gym;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -131,4 +132,18 @@ test('member birthday is in the members menu', function () {
     $this->actingAs($this->owner)
         ->get(route('gym.members.birthdays'))
         ->assertSee(['Member Birthday', route('gym.members.birthdays')]);
+});
+
+test('birthdays can be filtered by age band, level and member segment', function () {
+    $young = birthdayMember('2004-12-10', ['fitness_level' => 1]);
+    $older = birthdayMember('1985-12-10', ['fitness_level' => 3]);
+    Subscription::factory()->create(['branch_id' => $this->branch->id, 'enquiry_id' => $older->id, 'is_bounced' => true]);
+
+    $this->actingAs($this->owner);
+    $idsFor = fn (array $query): array => $this->get(route('gym.members.birthdays', $query))->assertOk()->viewData('members')->pluck('id')->all();
+
+    expect($idsFor(['age_band' => '18-24']))->toBe([$young->id])
+        ->and($idsFor(['level' => '3']))->toBe([$older->id])
+        ->and($idsFor(['segment' => 'bounced']))->toBe([$older->id]);
+    $this->get(route('gym.members.birthdays', ['segment' => 'unknown']))->assertSessionHasErrors('segment');
 });

@@ -27,6 +27,9 @@
             <button type="submit" name="action" value="delete" data-requires-selection data-confirm="Are you sure you want to delete the selected items?" disabled class="{{ $buttonClass }} border-rose-200 text-rose-600 hover:bg-rose-50">Delete</button>
             <button type="submit" name="action" value="deactivate" data-requires-selection disabled class="{{ $buttonClass }} border-slate-300 text-slate-700 hover:bg-slate-50">Deactivate</button>
             <button type="submit" name="action" value="activate" data-requires-selection disabled class="{{ $buttonClass }} border-slate-300 text-slate-700 hover:bg-slate-50">Activate</button>
+            @if ($kind !== 'rules')
+                <button type="submit" name="action" value="notify" data-requires-selection disabled class="{{ $buttonClass }} border-indigo-200 text-indigo-700 hover:bg-indigo-50">Send Notification</button>
+            @endif
             <a href="#editor" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500">Add {{ $kind === 'holidays' ? 'Holiday' : $singular }}</a>
         </form>
         <div class="overflow-x-auto">

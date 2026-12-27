@@ -70,6 +70,8 @@ class TrainerController extends Controller
                 'inactive' => (clone $scoped)->deactivated()->count(),
             ],
             'selectedBranch' => $branchContext->selected(),
+            'copyBranches' => $branchContext->branches()->pluck('name', 'id')->all(),
+            'canImport' => $branchContext->selected() !== null && $branchContext->branches()->count() > 1,
         ]);
     }
 
@@ -225,6 +227,28 @@ class TrainerController extends Controller
     }
 
     /**
+     * Import Trainer From Another Branch: the gym's active trainers who do not work at the selected branch yet.
+     */
+    public function import(BranchContext $branchContext): View|RedirectResponse
+    {
+        $selected = $branchContext->selected();
+        if ($selected === null) {
+            return redirect()->route('gym.trainers.index')->withErrors(['branch' => 'Pick the branch to import trainers into first.']);
+        }
+
+        return view('gym.trainers.import', [
+            'selectedBranch' => $selected,
+            'trainers' => TrainerProfile::query()
+                ->whereHas('user', fn (Builder $query) => $query->where('gym_id', $branchContext->gymOrFail()->id)->where('role', UserRole::Trainer))
+                ->active()
+                ->whereNot(fn (Builder $query) => $query->atBranches([$selected->id]))
+                ->with(['user:id,name,email', 'branch:id,name'])
+                ->orderBy('first_name')
+                ->get(),
+        ]);
+    }
+
+    /**
      * Trainer profiles of the gym, limited to the selected branch.
      *
      * @return Builder<TrainerProfile>
@@ -236,7 +260,7 @@ class TrainerController extends Controller
 
         return TrainerProfile::query()
             ->whereHas('user', fn (Builder $query) => $query->where('gym_id', $gym->id)->where('role', UserRole::Trainer))
-            ->when($selected, fn (Builder $query) => $query->where('branch_id', $selected->id));
+            ->when($selected, fn (Builder $query) => $query->atBranches([$selected->id]));
     }
 
     /**

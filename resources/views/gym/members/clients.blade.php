@@ -55,6 +55,7 @@
             <button type="button" data-whatsapp-open data-requires-selection disabled class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"><x-admin.icon name="chat" class="size-4" /> Send Customized WhatsApp</button>
             <button type="button" data-dialog-open="sms-dialog" data-requires-selection disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Send SMS</button>
             <button type="button" data-dialog-open="notification-dialog" data-requires-selection disabled class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Send Notification</button>
+            <button type="button" data-dialog-open="transfer-clients-dialog" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Transfer Client</button>
             <button type="submit" name="action" value="delete" data-requires-selection data-confirm="Are you sure you want to delete the selected clients?" disabled class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
         </form>
 
@@ -151,6 +152,25 @@
     </section>
 
     @include('gym.enquiries.partials.follow-up-dialog')
+    <dialog id="transfer-clients-dialog" @if ($errors->hasAny(['transfer_from', 'transfer_to'])) data-open-on-load @endif aria-labelledby="transfer-clients-title" class="m-auto w-full max-w-md rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40">
+        <form method="POST" action="{{ route('gym.members.clients.transfer') }}">
+            @csrf
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                <h2 id="transfer-clients-title" class="text-base font-semibold text-slate-900">Transfer Client</h2>
+                <button type="button" data-dialog-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close"><x-admin.icon name="x" class="size-5" /></button>
+            </div>
+            <div class="flex flex-col gap-4 p-5">
+                <p class="text-sm text-slate-500">Every client of the first client rep{{ $selectedBranch ? ' at '.$selectedBranch->name : '' }} moves to the second.</p>
+                <x-form.select name="transfer_from" label="Select Staff from" :options="$employees->pluck('name', 'id')->all()" placeholder="Select staff" required />
+                <x-form.select name="transfer_to" label="Select Staff to" :options="$employees->pluck('name', 'id')->all()" placeholder="Select staff" required />
+            </div>
+            <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
+                <button type="button" data-dialog-close class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+                <button type="submit" data-confirm="Transfer all clients of this client rep?" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Transfer</button>
+            </div>
+        </form>
+    </dialog>
+
     @include('gym.enquiries.partials.message-dialogs')
     @include('gym.enquiries.partials.whatsapp-dialog')
 </x-layouts.admin>

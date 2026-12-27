@@ -1,19 +1,26 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\AccountEvent;
 use App\Models\AccountExpense;
 use App\Models\AccountPayroll;
 use App\Models\AccountReceipt;
+use App\Models\AccountSession;
 use App\Models\AccountVendor;
+use App\Models\Batch;
 use App\Models\Branch;
 use App\Models\Enquiry;
 use App\Models\Gym;
 use App\Models\MembershipPlan;
+use App\Models\MessageLog;
+use App\Models\MessagingAccount;
 use App\Models\StaffAccessControl;
 use App\Models\StaffAttendance;
 use App\Models\Subscription;
+use App\Models\User;
 use App\Support\AccountOptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -232,4 +239,44 @@ test('history registers filter bounced subscriptions and messaging registers off
     $this->post($url($this->subscription), accountOperation('freeze', ['days' => 5]))->assertSessionHasNoErrors();
     $this->get(route('gym.accounts.registers.index', ['register' => 'freeze-register', 'bounced' => 1]))->assertOk()->assertSee('BouncedBob')->assertDontSee('AccountsAlice');
     $this->get(route('gym.accounts.registers.index', 'balance-due-register'))->assertOk()->assertSee('Send Customized WhatsApp')->assertSee('data-client-id="'.$this->member->id.'"', false);
+});
+test('registers filter by the member batch and the receipt log by payment mode', function (): void {
+    $batch = Batch::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Morning Six']);
+    $this->member->forceFill(['batch_id' => $batch->id])->save();
+    $other = Subscription::factory()->create(['branch_id' => $this->branch->id, 'enquiry_id' => Enquiry::factory()->create(['branch_id' => $this->branch->id, 'customer_first_name' => 'NoBatchNed'])->id, 'total_price' => 1000, 'paid_amount' => 0, 'payment_status' => 'pending']);
+    foreach ([$this->subscription, $other] as $subscription) {
+        $this->post(route('gym.accounts.subscriptions.transaction', $subscription), accountOperation('payment', ['amount' => 100, 'payment_mode' => 'CH']))->assertSessionHasNoErrors();
+    }
+    $this->get(route('gym.accounts.registers.index', ['register' => 'cash-register', 'batch_id' => $batch->id]))->assertOk()->assertSee('Morning Six')->assertSee('AccountsAlice')->assertDontSee('NoBatchNed');
+    $this->get(route('gym.accounts.registers.index', ['register' => 'cash-register', 'batch_id' => Batch::factory()->create()->id]))->assertSessionHasErrors('batch_id');
+
+    AccountEvent::factory()->create(['subscription_id' => $this->subscription->id, 'branch_id' => $this->branch->id, 'kind' => 'receipt-register-log', 'data' => ['Mode' => 'CASH'], 'occurred_on' => today()]);
+    AccountEvent::factory()->create(['subscription_id' => $other->id, 'branch_id' => $this->branch->id, 'kind' => 'receipt-register-log', 'data' => ['Mode' => 'ONLINE'], 'occurred_on' => today()]);
+    $this->get(route('gym.accounts.registers.index', ['register' => 'receipt-register-log', 'payment_mode' => 'CH']))->assertOk()->assertSee('AccountsAlice')->assertDontSee('NoBatchNed');
+});
+test('the recorded session register exports incentives counted per trainer', function (): void {
+    $trainer = User::factory()->role(UserRole::Trainer)->for($this->gym, 'employer')->create(['name' => 'Raj Yogi']);
+    AccountSession::factory()->count(2)->create(['subscription_id' => $this->subscription->id, 'trainer_id' => $trainer->id, 'attended' => true]);
+    AccountSession::factory()->create(['subscription_id' => $this->subscription->id, 'trainer_id' => $trainer->id, 'attended' => false]);
+    AccountSession::factory()->create(['trainer_id' => $trainer->id]);
+
+    $csv = $this->get(route('gym.accounts.registers.index', ['register' => 'recorded-session-register', 'export' => 'incentives']))->assertOk()->streamedContent();
+
+    expect($csv)->toBe("\"Trainer Name\",\"Recorded Sessions\",\"Client Show\",\"Client No Show\",Clients\n\"Raj Yogi\",3,2,1,1\n");
+});
+test('balance due reminders send the whatsapp balance template to the picked members', function (): void {
+    Queue::fake();
+    $this->member->update(['mobile' => '9876543210', 'country_code' => '+91']);
+    $url = route('gym.accounts.registers.reminders', 'balance-due-register');
+
+    $this->post($url, ['ids' => [$this->subscription->id]])->assertSessionHasErrors('ids');
+
+    MessagingAccount::factory()->ultraMsg()->for($this->gym)->create();
+    $foreign = Subscription::factory()->create();
+    $this->post($url, ['ids' => [$this->subscription->id, $foreign->id]])->assertSessionHas('status', '1 WhatsApp reminder queued.');
+
+    $log = MessageLog::sole();
+    expect($log->enquiry_id)->toBe($this->member->id)
+        ->and($log->body)->toContain('a balance of ₹2000.00 is due');
+    $this->get(route('gym.accounts.registers.index', 'balance-due-register'))->assertSee('Send WhatsApp Reminders');
 });

@@ -186,3 +186,24 @@ test('staff need the class permissions for each class page', function () {
     $this->actingAs($staff)->get(route('gym.classes.calendar'))->assertForbidden();
     $this->actingAs($staff)->get(route('gym.classes.registers', 'cancelled'))->assertForbidden();
 });
+
+test('the class calendar shows class details and adds and removes customers', function () {
+    $booking = ClassBooking::factory()->for($this->batch)->create(['class_date' => '2026-12-24', 'enquiry_id' => $this->member->id]);
+
+    $this->actingAs($this->owner)->get(route('gym.classes.calendar'))
+        ->assertOk()
+        ->assertSee('Class Details')
+        ->assertSee('Asha Patel')
+        ->assertSee('Remove Members');
+
+    $ravi = Enquiry::factory()->for($this->branch)->create(['customer_first_name' => 'Ravi', 'customer_last_name' => 'Shah', 'gender' => 'male']);
+    $this->from(route('gym.classes.calendar'))
+        ->post(route('gym.classes.bookings.store'), ['from_calendar' => 1, 'batch_id' => $this->batch->id, 'class_date' => '2026-12-24', 'member_code' => $ravi->code])
+        ->assertRedirect(route('gym.classes.calendar'));
+    expect(ClassBooking::query()->where('enquiry_id', $ravi->id)->sole()->status)->toBe('pending');
+
+    $this->from(route('gym.classes.calendar'))
+        ->post(route('gym.classes.bookings.bulk'), ['action' => 'delete', 'ids' => [$booking->id]])
+        ->assertRedirect(route('gym.classes.calendar'));
+    expect($booking->fresh()->deleted_at)->not->toBeNull();
+});

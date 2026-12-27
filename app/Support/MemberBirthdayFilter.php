@@ -26,7 +26,7 @@ class MemberBirthdayFilter
      *
      * @var list<string>
      */
-    private const array FILTER_FIELDS = ['search', 'source_promotion', 'gender', 'convertibility', 'member_status', 'client_rep', 'assigned_trainer'];
+    private const array FILTER_FIELDS = ['search', 'source_promotion', 'gender', 'convertibility', 'member_status', 'client_rep', 'assigned_trainer', 'segment', 'age_band', 'level'];
 
     /**
      * @param  array<string, mixed>  $values  Validated query-string values.
@@ -102,6 +102,12 @@ class MemberBirthdayFilter
                 : $query->deactivated())
             ->when($this->get('client_rep'), fn (Builder $query, string $value) => $query->where('client_rep_id', $value))
             ->when($this->get('assigned_trainer'), fn (Builder $query, string $value) => $query->where('assigned_trainer_id', $value))
+            ->when($this->get('segment'), fn (Builder $query, string $segment) => ClientFilter::whereSegment($query, $segment))
+            ->when($this->get('level'), fn (Builder $query, string $value) => $query->where('fitness_level', (int) $value))
+            ->when($this->get('age_band'), function (Builder $query, string $band): void {
+                [$lower, $upper] = array_map('intval', explode('-', $band));
+                $query->whereDate('date_of_birth', '>', today()->subYears($upper + 1))->whereDate('date_of_birth', '<=', today()->subYears($lower));
+            })
             ->orderByRaw("case when {$monthDay} >= ? then 0 else 1 end", [$wrapsYearEnd ? $from : '00-00'])
             ->orderByRaw($monthDay)
             ->orderBy('customer_first_name')

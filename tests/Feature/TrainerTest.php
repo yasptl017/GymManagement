@@ -615,3 +615,44 @@ test('delete and migrate needs a trainer of this gym to take over', function () 
 
     expect($leaving->trainerProfile->fresh()->isActive())->toBeTrue();
 });
+
+test('trainers copied to another branch are listed there too and keep their own branch', function () {
+    $trainer = gymTrainer(['first_name' => 'Himani', 'last_name' => 'Makwana'], ['name' => 'Himani Makwana']);
+    $foreignBranch = Branch::factory()->create();
+
+    $this->actingAs($this->owner)
+        ->post(route('gym.trainers.bulk'), ['action' => 'copy', 'ids' => [$trainer->id], 'copy_branches' => [$foreignBranch->id]])
+        ->assertSessionHasErrors('copy_branches.0');
+
+    $this->post(route('gym.trainers.bulk'), ['action' => 'copy', 'ids' => [$trainer->id], 'copy_branches' => [$this->otherBranch->id, $this->branch->id]])
+        ->assertSessionHas('status', '1 trainer copied to the chosen branches.');
+
+    expect($trainer->trainerProfile->fresh())->branch_id->toBe($this->branch->id)
+        ->and($trainer->trainerProfile->sharedBranches()->pluck('branches.id')->all())->toBe([$this->otherBranch->id]);
+
+    $this->withSession([BranchContext::SESSION_KEY => $this->otherBranch->id])
+        ->get(route('gym.trainers.index'))
+        ->assertOk()
+        ->assertSee('Himani Makwana');
+});
+
+test('import adds trainers of other branches to the selected branch', function () {
+    $trainer = gymTrainer(['first_name' => 'Raj', 'last_name' => 'Yogi'], ['name' => 'Raj Yogi']);
+    $foreign = gymTrainer(['first_name' => 'Other', 'last_name' => 'Gym'], ['name' => 'Other Gym'], gym: Gym::factory()->create());
+
+    $this->actingAs($this->owner)
+        ->withSession([BranchContext::SESSION_KEY => $this->otherBranch->id])
+        ->get(route('gym.trainers.index'))
+        ->assertSee(route('gym.trainers.import'));
+
+    $this->get(route('gym.trainers.import'))
+        ->assertOk()
+        ->assertSee('Raj Yogi')
+        ->assertDontSee('Other Gym');
+
+    $this->post(route('gym.trainers.bulk'), ['action' => 'import', 'ids' => [$trainer->id, $foreign->id]])
+        ->assertSessionHas('status', '1 trainer imported to Ambaji Nagar.');
+
+    expect($trainer->trainerProfile->worksAt($this->otherBranch->id))->toBeTrue()
+        ->and($foreign->trainerProfile->sharedBranches()->count())->toBe(0);
+});

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AccountSession;
 use App\Models\Batch;
 use App\Models\ClassBooking;
+use App\Models\Enquiry;
 use App\Support\BranchContext;
 use App\Support\ClassOptions;
 use App\Support\Csv;
@@ -92,10 +93,22 @@ class ClassReportController extends Controller
             ->get()
             ->mapWithKeys(fn (ClassBooking $row): array => [$row->batch_id.'|'.$row->class_date->toDateString() => (int) $row->getAttribute('total')]);
 
+        $bookings = ClassBooking::query()->holdingPlace()
+            ->whereIn('batch_id', $batches->pluck('id'))
+            ->whereBetween('class_date', [$start->toDateString(), $start->copy()->endOfWeek()->toDateString()])
+            ->with('member:id,customer_first_name,customer_last_name')
+            ->get()
+            ->groupBy(fn (ClassBooking $booking): string => $booking->batch_id.'|'.$booking->class_date->toDateString());
+
+        $enrolled = Enquiry::query()->whereIn('batch_id', $batches->pluck('id'))->active()
+            ->selectRaw('batch_id, count(*) as total')->groupBy('batch_id')->pluck('total', 'batch_id');
+
         return view('gym.classes.calendar', [
             'days' => $days,
             'batches' => $batches,
             'booked' => $booked,
+            'bookings' => $bookings,
+            'enrolled' => $enrolled,
             'start' => $start,
             'filters' => $filters,
             'trainers' => $branchContext->trainers(),

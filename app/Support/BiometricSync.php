@@ -56,6 +56,56 @@ class BiometricSync
     }
 
     /**
+     * Device operations the gym can run from the Biometric Devices page.
+     *
+     * @var array<string, string>
+     */
+    public const array DEVICE_OPERATIONS = [
+        'clear_logs' => 'Clear Logs From Device',
+        'restart' => 'Restart Biometric Device',
+        'reset_op_stamp' => 'Reset OP Stamp',
+        'unblock_active' => 'Unblock Active Members',
+    ];
+
+    /**
+     * Run a device operation: queue a device command, reset the log stamp so the device uploads its logs again,
+     * or add back every member of the branch who has a running subscription.
+     *
+     * @return int The number of commands queued (or 1 for the stamp reset).
+     */
+    public static function operate(BiometricDevice $device, string $operation, User $by): int
+    {
+        if ($operation === 'reset_op_stamp') {
+            $device->forceFill(['last_log_stamp' => 0])->save();
+
+            return 1;
+        }
+
+        $commands = match ($operation) {
+            'clear_logs' => collect([[null, 'CLEAR LOG']]),
+            'restart' => collect([[null, 'REBOOT']]),
+            'unblock_active' => Enquiry::query()->where('branch_id', $device->branch_id)->active()
+                ->whereHas('subscriptions', fn ($query) => $query->active())->get()
+                ->map(fn (Enquiry $member): array => [$member, self::commandFor($member, 'unblock')]),
+        };
+
+        DB::transaction(function () use ($commands, $device, $operation, $by): void {
+            foreach ($commands as [$member, $line]) {
+                $command = new BiometricCommand;
+                $command->biometric_device_id = $device->id;
+                $command->enquiry_id = $member?->id;
+                $command->created_by = $by->id;
+                $command->action = $operation === 'unblock_active' ? 'unblock' : $operation;
+                $command->command = $line;
+                $command->save();
+                $member?->forceFill(['biometric_status' => MemberProfileOptions::BIOMETRIC_ACTIONS['unblock']['status']])->save();
+            }
+        });
+
+        return $commands->count();
+    }
+
+    /**
      * The iclock command line for an operation; blocking removes the user so the device stops opening for them.
      */
     public static function commandFor(Enquiry $member, string $action): string

@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Gym;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\SaveBiometricDeviceRequest;
+use App\Models\BiometricCommand;
 use App\Models\BiometricDevice;
+use App\Support\BiometricSync;
 use App\Support\BranchContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class BiometricDeviceController extends Controller
@@ -26,7 +30,12 @@ class BiometricDeviceController extends Controller
 
             ->latest()->paginate(20)->withQueryString();
 
-        return view('gym.fitness-center.devices', ['items' => $items, 'editing' => $editing, 'branches' => $context->branches(), 'selectedBranch' => $context->selected()]);
+        return view('gym.fitness-center.devices', [
+            'items' => $items, 'editing' => $editing, 'branches' => $context->branches(), 'selectedBranch' => $context->selected(),
+            'deviceOptions' => (clone $query)->orderBy('name')->pluck('name', 'id')->all(),
+            'commandLog' => BiometricCommand::query()->whereIn('biometric_device_id', (clone $query)->select('id'))
+                ->with(['device:id,name', 'member:id,customer_first_name,customer_last_name'])->latest('id')->limit(20)->get(),
+        ]);
     }
 
     public function store(SaveBiometricDeviceRequest $request, BranchContext $context): RedirectResponse
@@ -46,6 +55,26 @@ class BiometricDeviceController extends Controller
         $device->save();
 
         return redirect()->route('gym.fitness-center.devices.index')->with('status', 'Device saved.');
+    }
+
+    /**
+     * Perform Device Operations: clear logs, restart, reset the log stamp or unblock active members.
+     */
+    public function operate(Request $request, BranchContext $context): RedirectResponse
+    {
+        $data = $request->validate([
+            'device_id' => ['required', 'integer'],
+            'operation' => ['required', Rule::in(array_keys(BiometricSync::DEVICE_OPERATIONS))],
+        ]);
+        $device = BiometricDevice::query()->whereIn('branch_id', $context->branches()->pluck('id'))->findOrFail($data['device_id']);
+        $count = BiometricSync::operate($device, $data['operation'], $request->user());
+        $label = BiometricSync::DEVICE_OPERATIONS[$data['operation']];
+
+        return redirect()->route('gym.fitness-center.devices.index')->with('status', match ($data['operation']) {
+            'reset_op_stamp' => $label.' done: '.$device->name.' uploads its logs again at its next connection.',
+            'unblock_active' => $count.' active '.Str::plural('member', $count).' queued to be unblocked on '.$device->name.'.',
+            default => $label.' queued for '.$device->name.'.',
+        });
     }
 
     public function destroy(BiometricDevice $device, BranchContext $context): RedirectResponse

@@ -148,7 +148,7 @@ class AccountTransactions
                 $kind = $op === 'cancel' ? 'cancel-subscription-register' : 'deleted-subscription-register';
                 $snapshot += ['Cancelled By' => $actor->name, 'Cancel Date' => $data['date'], 'Deleted By' => $actor->name, 'Deleted Date' => $data['date'], 'Cancel Reason' => $data['note']];
             } elseif ($op === 'record-session') {
-                $trainer = User::query()->where('gym_id', $context->gymOrFail()->id)->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id)->whereNull('deactivated_at'))->findOrFail($data['trainer_id']);
+                $trainer = User::query()->where('gym_id', $context->gymOrFail()->id)->whereHas('trainerProfile', fn ($q) => $q->atBranches([$s->branch_id])->whereNull('deactivated_at'))->findOrFail($data['trainer_id']);
                 $limit = (int) ($meta['sessions'] ?? $s->membershipPlan?->session_count ?? 0);
                 $count = AccountSession::query()->where('subscription_id', $s->id)->whereNull('deleted_at')->count();
                 if ($limit <= 0 || $count >= $limit || Carbon::parse($data['date'])->lt($s->start_date) || Carbon::parse($data['date'])->gt($s->end_date)) {
