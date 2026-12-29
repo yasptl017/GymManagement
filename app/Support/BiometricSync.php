@@ -251,6 +251,7 @@ class BiometricSync
             $visit = new MemberAttendance(['checked_in_at' => $at]);
             $visit->enquiry_id = $member->id;
             $visit->branch_id = $device->branch_id;
+            $visit->source = 'biometric';
             $visit->save();
         });
     }

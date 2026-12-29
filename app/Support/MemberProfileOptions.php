@@ -25,6 +25,16 @@ class MemberProfileOptions
     ];
 
     /**
+     * The days of a member's weekly workout routine.
+     *
+     * @var array<string, string>
+     */
+    public const array WEEKDAYS = ['monday' => 'Monday', 'tuesday' => 'Tuesday', 'wednesday' => 'Wednesday', 'thursday' => 'Thursday', 'friday' => 'Friday', 'saturday' => 'Saturday', 'sunday' => 'Sunday'];
+
+    /** Most exercises a member's routine may hold on one day. */
+    public const int MAX_EXERCISES_PER_DAY = 30;
+
+    /**
      * The medical questionnaire, answered Yes or No.
      *
      * @var array<string, string>

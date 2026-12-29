@@ -41,7 +41,8 @@ class MemberCheckIn
         match ($searchBy) {
             'reference' => $query->where('reference_number', $value),
             'email' => $query->whereRaw('lower(customer_email) = ?', [mb_strtolower($value)]),
-            'member_code' => $query->whereKey(Enquiry::idFromCode($value) ?? 0),
+            'member_code' => $query->where(fn (Builder $query) => $query->whereKey(Enquiry::idFromCode($value) ?? 0)
+                ->when(Enquiry::legacyCodeFrom($value), fn (Builder $query, string $code) => $query->orWhere('legacy_code', $code))),
             default => $query->where(function (Builder $query) use ($value): void {
                 $digits = substr((string) preg_replace('/\D+/', '', $value), -10);
                 $query->where('mobile', $digits)->orWhere('alternate_mobile', $digits);
@@ -89,6 +90,7 @@ class MemberCheckIn
             $attendance->enquiry_id = $member->id;
             $attendance->branch_id = $branch->id;
             $attendance->recorded_by = $recordedBy?->id;
+            $attendance->source = $recordedBy !== null ? 'manual' : 'self';
             $attendance->save();
 
             return ['ok' => true, 'message' => "{$name} checked in at ".now()->format('h:i A').'.'];

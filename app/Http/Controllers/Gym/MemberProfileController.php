@@ -11,6 +11,7 @@ use App\Models\ComboOffer;
 use App\Models\Enquiry;
 use App\Models\MemberFeedback;
 use App\Models\Subscription;
+use App\Models\TrainerProfile;
 use App\Support\BranchContext;
 use App\Support\CatalogOptions;
 use App\Support\MemberProfileOptions;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -60,7 +62,7 @@ class MemberProfileController extends Controller
             'subscriptions' => $subscriptions,
             'balance' => round($open->sum(fn (Subscription $subscription): float => max(0, (float) $subscription->total_price - (float) $subscription->paid_amount)), 2),
             'openVisit' => $member->attendances()->whereDate('checked_in_at', today())->whereNull('checked_out_at')->latest('checked_in_at')->first(),
-            'attendances' => $tab === 'attendance' ? $visits()->with('branch:id,name')->latest('checked_in_at')->paginate(20, pageName: 'visits')->withQueryString() : null,
+            'attendances' => $tab === 'attendance' ? $visits()->with(['branch:id,name', 'recorder:id,name'])->latest('checked_in_at')->paginate(20, pageName: 'visits')->withQueryString() : null,
             'attendanceFilter' => $attendanceFilter,
             'uniqueVisitDays' => $tab === 'attendance' ? (int) $visits()->toBase()->selectRaw('count(distinct date(checked_in_at)) as days')->value('days') : 0,
             'filteredVisitCount' => $tab === 'attendance' ? $visits()->count() : 0,
@@ -76,9 +78,10 @@ class MemberProfileController extends Controller
             'assignedPlans' => CatalogItem::query()->whereKey($planIds)->get()->keyBy('id'),
             'workoutPlans' => $this->plans('workout-plans', $context),
             'dietPlans' => $this->plans('diet-plans', $context),
+            'exerciseLibrary' => $tab === 'workout' ? $this->plans('exercises', $context)->pluck('name')->unique()->values() : collect(),
             'comboOffers' => ComboOffer::query()->where('gym_id', $gym->id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $member->branch_id))->whereNull('deactivated_at')->with('membershipPlans')->orderBy('name')->get(),
             'devices' => BiometricDevice::query()->where('branch_id', $member->branch_id)->get(),
-            'trainers' => $context->trainers(),
+            'trainers' => $context->trainers()->whereIn('id', TrainerProfile::query()->atBranches([$member->branch_id])->pluck('user_id'))->values(),
             'whatsappConnected' => MessageCenter::whatsappConnected($context->gymOrFail()),
             'selectedBranch' => $context->selected(),
         ]);
@@ -202,11 +205,77 @@ class MemberProfileController extends Controller
             'height_cm' => ['nullable', 'numeric', 'between:50,260'],
             'goal' => ['nullable', Rule::in(array_keys(CatalogOptions::GOALS))],
             'level' => ['nullable', Rule::in(array_keys(CatalogOptions::LEVELS))],
+            'days' => ['nullable', Rule::in(array_keys(CatalogOptions::DAYS))],
         ]);
+        $schedule = $member->workout_assignment['schedule'] ?? [];
 
-        $member->forceFill(['workout_assignment' => [...array_filter($data, fn (mixed $value): bool => $value !== null && $value !== ''), 'assigned_at' => now()->toDateTimeString(), 'assigned_by' => $request->user()->id]])->save();
+        $member->forceFill(['workout_assignment' => [
+            ...array_filter($data, fn (mixed $value): bool => $value !== null && $value !== ''),
+            'assigned_at' => now()->toDateTimeString(),
+            'assigned_by' => $request->user()->id,
+            ...($schedule !== [] ? ['schedule' => $schedule] : []),
+        ]])->save();
 
         return redirect()->route('gym.members.show', [$member, 'tab' => 'workout'])->with('status', 'Workout saved.');
+    }
+
+    /**
+     * Add an exercise to the member's routine for a weekday; the type and body part come from the exercise
+     * library when the name matches one and they were left blank.
+     */
+    public function storeWorkoutExercise(Request $request, Enquiry $member, BranchContext $context): RedirectResponse
+    {
+        $context->ensureClient($member);
+        $data = $request->validate([
+            'day' => ['required', Rule::in(array_keys(MemberProfileOptions::WEEKDAYS))],
+            'exercise' => ['required', 'string', 'max:150'],
+            'exercise_type' => ['nullable', Rule::in(array_keys(CatalogOptions::EXERCISE_TYPES))],
+            'body_part' => ['nullable', Rule::in(array_keys(CatalogOptions::BODY_PARTS))],
+            'sets' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'reps' => ['nullable', 'string', 'max:30'],
+            'time' => ['nullable', 'string', 'max:30'],
+        ]);
+        $assignment = $member->workout_assignment ?? [];
+        $day = $assignment['schedule'][$data['day']] ?? [];
+        if (count($day) >= MemberProfileOptions::MAX_EXERCISES_PER_DAY) {
+            return back()->withErrors(['exercise' => 'A day can hold up to '.MemberProfileOptions::MAX_EXERCISES_PER_DAY.' exercises.']);
+        }
+
+        $library = $this->plans('exercises', $context)->first(fn (CatalogItem $item): bool => mb_strtolower($item->name) === mb_strtolower(trim($data['exercise'])));
+        $day[] = [
+            'id' => (string) Str::uuid(),
+            'exercise' => trim($data['exercise']),
+            'exercise_type' => $data['exercise_type'] ?? $library?->data['exercise_type'] ?? null,
+            'body_part' => $data['body_part'] ?? $library?->data['body_part'] ?? null,
+            'sets' => $data['sets'] ?? null,
+            'reps' => $data['reps'] ?? null,
+            'time' => $data['time'] ?? null,
+        ];
+        $assignment['schedule'][$data['day']] = $day;
+        $member->forceFill(['workout_assignment' => $assignment])->save();
+
+        return redirect()->route('gym.members.show', [$member, 'tab' => 'workout'])
+            ->with('status', trim($data['exercise']).' added to '.MemberProfileOptions::WEEKDAYS[$data['day']].'.');
+    }
+
+    /**
+     * Take an exercise off the member's routine.
+     */
+    public function destroyWorkoutExercise(Enquiry $member, string $exercise, BranchContext $context): RedirectResponse
+    {
+        $context->ensureClient($member);
+        $assignment = $member->workout_assignment ?? [];
+        $found = false;
+        foreach ($assignment['schedule'] ?? [] as $day => $rows) {
+            $kept = array_values(array_filter($rows, fn (array $row): bool => ($row['id'] ?? null) !== $exercise));
+            $found = $found || count($kept) !== count($rows);
+            $assignment['schedule'][$day] = $kept;
+        }
+        abort_unless($found, 404);
+        $assignment['schedule'] = array_filter($assignment['schedule']);
+        $member->forceFill(['workout_assignment' => $assignment])->save();
+
+        return redirect()->route('gym.members.show', [$member, 'tab' => 'workout'])->with('status', 'Exercise removed.');
     }
 
     /**

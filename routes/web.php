@@ -291,6 +291,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/notification', [MemberProfileController::class, 'notify'])->name('notification.store');
             Route::post('/whatsapp', [MemberProfileController::class, 'whatsapp'])->middleware('throttle:20,1')->name('whatsapp.store');
             Route::put('/workout', [MemberProfileController::class, 'assignWorkout'])->name('workout.update');
+            Route::post('/workout/exercises', [MemberProfileController::class, 'storeWorkoutExercise'])->name('workout.exercises.store');
+            Route::delete('/workout/exercises/{exercise}', [MemberProfileController::class, 'destroyWorkoutExercise'])->whereUuid('exercise')->name('workout.exercises.destroy');
             Route::post('/feedback', [MemberProfileController::class, 'storeFeedback'])->name('feedback.store');
             Route::post('/documents', [MemberDocumentController::class, 'store'])->name('documents.store');
             Route::get('/documents/{document}', [MemberDocumentController::class, 'show'])->name('documents.show');

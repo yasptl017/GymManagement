@@ -185,9 +185,11 @@ class EnquiryFilter
         $words = preg_split('/\s+/', $search, flags: PREG_SPLIT_NO_EMPTY);
 
         $codeId = preg_match('/^ENQ-?0*(\d+)$/i', $search, $matches) === 1 ? (int) $matches[1] : null;
+        $legacyCode = Enquiry::legacyCodeFrom($search);
 
-        $query->where(function (Builder $query) use ($search, $words, $codeId): void {
+        $query->where(function (Builder $query) use ($search, $words, $codeId, $legacyCode): void {
             $query->when($codeId, fn (Builder $query, int $id) => $query->orWhere('id', $id))
+                ->when($legacyCode, fn (Builder $query, string $code) => $query->orWhere('legacy_code', $code))
                 ->orWhere('mobile', 'like', "%{$search}%")
                 ->orWhere('alternate_mobile', 'like', "%{$search}%")
                 ->orWhere('customer_email', 'like', "%{$search}%")

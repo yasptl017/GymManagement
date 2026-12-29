@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\AccountReceipt;
 use App\Models\AppNotification;
 use App\Models\BiometricCommand;
@@ -9,10 +10,13 @@ use App\Models\CatalogItem;
 use App\Models\ClientDocument;
 use App\Models\ComboOffer;
 use App\Models\Enquiry;
+use App\Models\EnquiryFollowUp;
 use App\Models\Gym;
 use App\Models\MemberAttendance;
 use App\Models\MembershipPlan;
 use App\Models\Subscription;
+use App\Models\TrainerProfile;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -243,4 +247,69 @@ test('the attendance tab filters by date and counts total and unique check-ins',
         ->assertViewHas('uniqueVisitDays', 2)
         ->assertSee('Delete Attendance')
         ->assertDontSee('Fri, Nov 20, 2026');
+});
+
+test('a weekly workout routine is built day by day, filling type and body part from the exercise library', function () {
+    CatalogItem::factory()->kind('exercises', ['exercise_type' => 'Weight Training', 'body_part' => 'Chest'])->create(['name' => 'Bench Press', 'branch_id' => null]);
+
+    $this->actingAs($this->owner)->post(route('gym.members.workout.exercises.store', $this->member), ['day' => 'funday', 'exercise' => 'Bench Press'])
+        ->assertSessionHasErrors('day');
+    $this->post(route('gym.members.workout.exercises.store', $this->member), ['day' => 'monday', 'exercise' => 'bench press', 'sets' => 3, 'reps' => '12-10-8'])
+        ->assertRedirect(route('gym.members.show', [$this->member, 'tab' => 'workout']));
+    $this->post(route('gym.members.workout.exercises.store', $this->member), ['day' => 'wednesday', 'exercise' => 'Plank', 'exercise_type' => 'Core', 'body_part' => 'Abs', 'time' => '60 sec']);
+
+    $monday = $this->member->refresh()->workout_assignment['schedule']['monday'][0];
+    expect($monday)->toMatchArray(['exercise' => 'bench press', 'exercise_type' => 'Weight Training', 'body_part' => 'Chest', 'sets' => 3, 'reps' => '12-10-8']);
+
+    $this->put(route('gym.members.workout.update', $this->member), ['weight_kg' => 70, 'days' => '4']);
+    expect($this->member->refresh()->workout_assignment)->toMatchArray(['days' => '4'])
+        ->and($this->member->workout_assignment['schedule'])->toHaveKeys(['monday', 'wednesday']);
+
+    $this->get(route('gym.members.show', [$this->member, 'tab' => 'workout']))
+        ->assertSeeInOrder(['Weekly Workout', 'Monday', 'bench press', 'Chest', '12-10-8', 'Wednesday', 'Plank', '60 sec']);
+
+    $this->delete(route('gym.members.workout.exercises.destroy', [$this->member, $monday['id']]))->assertSessionHas('status', 'Exercise removed.');
+    expect($this->member->refresh()->workout_assignment['schedule'])->not->toHaveKey('monday');
+    $this->delete(route('gym.members.workout.exercises.destroy', [$this->member, $monday['id']]))->assertNotFound();
+    $this->post(route('gym.members.workout.exercises.store', $this->foreign), ['day' => 'monday', 'exercise' => 'Squat'])->assertNotFound();
+});
+
+test('the attendance tab shows how each check-in was recorded', function () {
+    $this->actingAs($this->owner)->post(route('gym.check-ins.store', $this->member), ['action' => 'in']);
+    MemberAttendance::factory()->create(['enquiry_id' => $this->member->id, 'branch_id' => $this->branch->id, 'checked_in_at' => '2026-12-20 07:00', 'source' => 'biometric']);
+
+    expect(MemberAttendance::query()->where('recorded_by', $this->owner->id)->sole()->source)->toBe('manual');
+    $this->get(route('gym.members.show', [$this->member, 'tab' => 'attendance']))
+        ->assertSee(['Source', 'Manual · '.$this->owner->name, 'Biometric Device']);
+});
+
+test('follow up history lists who added and who handles each follow up', function () {
+    $staff = gymStaff($this->gym, [$this->branch]);
+    EnquiryFollowUp::factory()->for($this->member, 'enquiry')->create(['created_by' => $this->owner->id, 'assigned_to_id' => $staff->id, 'comment' => 'Call about renewal', 'next_followup_date' => '2026-12-30']);
+
+    $this->actingAs($this->owner)->get(route('gym.members.show', [$this->member, 'tab' => 'follow-ups']))
+        ->assertSeeInOrder(['Follow Up Type', 'Reminder Date', 'Added By', 'Follow Up By'])
+        ->assertSeeInOrder(['Dec 30, 2026', 'Call about renewal', $this->owner->name, $staff->name]);
+});
+
+test('the old member code is shown and finds the member in search and at check-in', function () {
+    $this->member->forceFill(['legacy_code' => 'YDL-16632542', 'customer_email' => null, 'city' => null, 'address_line_1' => null])->save();
+    Subscription::factory()->for($this->branch)->for($this->member, 'member')->create(['end_date' => '2027-01-31']);
+
+    $this->actingAs($this->owner)->get(route('gym.members.show', $this->member))
+        ->assertSee(['Old Member Code', 'YDL-16632542', 'Add email', 'Add Location']);
+    $this->get(route('gym.members.index', ['search' => '16632542']))->assertSee('Dharmik');
+    $this->get(route('gym.check-ins.index', ['search_by' => 'member_code', 'search_query' => 'YDL-16632542']))->assertSee('Dharmik');
+});
+
+test('the edit subscription trainers are those of the member\'s branch', function () {
+    $own = TrainerProfile::factory()->for($this->branch)->create(['user_id' => User::factory()->role(UserRole::Trainer)->create(['gym_id' => $this->gym->id, 'name' => 'Branchtrainer One'])]);
+    $other = TrainerProfile::factory()->for(Branch::factory()->for($this->gym)->create())->create(['user_id' => User::factory()->role(UserRole::Trainer)->create(['gym_id' => $this->gym->id, 'name' => 'Othertrainer Two'])]);
+    $subscription = Subscription::factory()->for($this->branch)->for($this->member, 'member')->create();
+
+    $this->actingAs($this->owner)->get(route('gym.members.show', $this->member))->assertSee('Branchtrainer One')->assertDontSee('Othertrainer Two');
+    $this->put(route('gym.accounts.subscriptions.update', $subscription), ['start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'invoice_date' => '2026-12-01', 'trainer_id' => $other->user_id])
+        ->assertSessionHasErrors('trainer_id');
+    $this->put(route('gym.accounts.subscriptions.update', $subscription), ['start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'invoice_date' => '2026-12-01', 'trainer_id' => $own->user_id])
+        ->assertSessionHasNoErrors();
 });

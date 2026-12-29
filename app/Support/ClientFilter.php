@@ -102,6 +102,7 @@ class ClientFilter
             ->when($this->showsDeactivated(), fn (Builder $query) => $query->deactivated(), fn (Builder $query) => $query->active())
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->when($codeId, fn (Builder $query, int $id) => $query->orWhere('id', $id))
+                ->when(Enquiry::legacyCodeFrom($search), fn (Builder $query, string $code) => $query->orWhere('legacy_code', $code))
                 ->orWhere('mobile', 'like', "%{$search}%")
                 ->orWhere('alternate_mobile', 'like', "%{$search}%")
                 ->orWhere('customer_email', 'like', "%{$search}%")))

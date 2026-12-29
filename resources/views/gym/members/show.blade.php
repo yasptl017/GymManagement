@@ -88,10 +88,14 @@
 
             <dl class="divide-y divide-slate-100">
                 <div class="{{ $detail }}"><dt class="text-slate-500">Mobile</dt><dd class="text-right text-slate-900">{{ $member->contact_number ?? 'Not shared' }}</dd></div>
-                <div class="{{ $detail }}"><dt class="text-slate-500">Email</dt><dd class="text-right break-all text-slate-900">{{ $member->customer_email ?? '—' }}</dd></div>
+                <div class="{{ $detail }}"><dt class="text-slate-500">Email</dt><dd class="text-right break-all text-slate-900">@if ($member->customer_email){{ $member->customer_email }}@else<a href="{{ route('gym.enquiries.edit', $member) }}" class="font-medium text-indigo-600 hover:text-indigo-500">Add email</a>@endif</dd></div>
+                <div class="{{ $detail }}"><dt class="text-slate-500">Location</dt><dd class="text-right text-slate-900">@if (filled($member->city) || filled($member->address_line_1)){{ $member->city ?: Str::limit((string) $member->address_line_1, 40) }}@else<a href="{{ route('gym.enquiries.edit', $member) }}" class="font-medium text-indigo-600 hover:text-indigo-500">Add Location</a>@endif</dd></div>
                 <div class="{{ $detail }}"><dt class="text-slate-500">Date of Birth</dt><dd class="text-slate-900">{{ $member->date_of_birth?->format('M j, Y') ?? '—' }}</dd></div>
                 <div class="{{ $detail }}"><dt class="text-slate-500">Date of Enquiry</dt><dd class="text-slate-900">{{ $member->enquiry_date->format('M j, Y') }}</dd></div>
                 <div class="{{ $detail }}"><dt class="text-slate-500">Member Code</dt><dd><x-admin.copy-code :code="$member->code" /></dd></div>
+                @if ($member->legacy_code)
+                    <div class="{{ $detail }}"><dt class="text-slate-500">Old Member Code</dt><dd class="text-slate-900">{{ $member->legacy_code }}</dd></div>
+                @endif
                 <div class="{{ $detail }}"><dt class="text-slate-500">Ref No.</dt><dd class="text-slate-900">{{ $member->reference_number ?? '—' }}</dd></div>
                 <div class="{{ $detail }}"><dt class="text-slate-500">Client Rep</dt><dd class="text-slate-900">{{ $member->clientRep?->name ?? '—' }}</dd></div>
                 <div class="{{ $detail }}"><dt class="text-slate-500">Emergency No.</dt><dd class="text-slate-900">{{ $emergency['mobile'] ?? $member->guardian_mobile ?? '—' }}</dd></div>
@@ -347,7 +351,7 @@
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-sm">
                                 <thead class="bg-slate-50 text-xs font-medium tracking-wide text-slate-500 uppercase">
-                                    <tr><th scope="col" class="px-4 py-3">Date</th><th scope="col" class="px-3 py-3">Check In</th><th scope="col" class="px-3 py-3">Check Out</th><th scope="col" class="px-3 py-3">Duration</th><th scope="col" class="px-3 py-3">Branch</th><th scope="col" class="px-3 py-3 text-right">Action</th></tr>
+                                    <tr><th scope="col" class="px-4 py-3">Date</th><th scope="col" class="px-3 py-3">Check In</th><th scope="col" class="px-3 py-3">Check Out</th><th scope="col" class="px-3 py-3">Duration</th><th scope="col" class="px-3 py-3">Branch</th><th scope="col" class="px-3 py-3">Source</th><th scope="col" class="px-3 py-3 text-right">Action</th></tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($attendances as $visit)
@@ -357,6 +361,7 @@
                                             <td class="px-3 py-3 text-slate-700">{{ $visit->checked_out_at?->format('g:i A') ?? '—' }}</td>
                                             <td class="px-3 py-3 text-slate-700">{{ $visit->checked_out_at ? $visit->checked_in_at->diff($visit->checked_out_at)->format('%hh %Im') : '—' }}</td>
                                             <td class="px-3 py-3 text-slate-700">{{ $visit->branch?->name }}</td>
+                                            <td class="px-3 py-3 text-slate-700">{{ $visit->sourceLabel() }}</td>
                                             <td class="px-3 py-3 text-right">
                                                 @if ($canDeleteAttendance)
                                                     <form method="POST" action="{{ route('gym.attendance-reports.destroy', $visit) }}">
@@ -392,6 +397,9 @@
                         <div><label for="level" class="{{ $label }}">Customer's Level</label>
                             <select id="level" name="level" class="{{ $input }}"><option value="">Select level</option>@foreach (CatalogOptions::LEVELS as $value => $text)<option value="{{ $value }}" @selected(old('level', $assignment['level'] ?? '') === $value)>{{ $text }}</option>@endforeach</select>
                         </div>
+                        <div><label for="days" class="{{ $label }}">Workout Days</label>
+                            <select id="days" name="days" class="{{ $input }}"><option value="">Select days</option>@foreach (CatalogOptions::DAYS as $value => $text)<option value="{{ $value }}" @selected((string) old('days', $assignment['days'] ?? '') === (string) $value)>{{ $text }}</option>@endforeach</select>
+                        </div>
                         <div><label for="workout_plan_id" class="{{ $label }}">Workout Plan</label>
                             <select id="workout_plan_id" name="workout_plan_id" class="{{ $input }}"><option value="">No workout plan</option>@foreach ($workoutPlans as $plan)<option value="{{ $plan->id }}" @selected((string) old('workout_plan_id', $assignment['workout_plan_id'] ?? '') === (string) $plan->id)>{{ $plan->name }}</option>@endforeach</select>
                             @if ($workoutPlans->isEmpty())<p class="mt-1 text-xs text-slate-500">You have not created a workout plan yet. <a href="{{ route('gym.catalog.create', 'workout-plans') }}" class="text-indigo-600">Create a workout plan</a>.</p>@endif
@@ -424,6 +432,67 @@
                 @endforeach
 
                 <section class="{{ $card }}">
+                    <div class="{{ $cardTitle }}"><h2 class="text-base font-semibold text-slate-900">Weekly Workout</h2><span class="text-sm text-slate-500">The exercises {{ $member->customer_first_name }} does on each day</span></div>
+                    <form method="POST" action="{{ route('gym.members.workout.exercises.store', $member) }}" class="grid grid-cols-2 gap-3 border-b border-slate-100 p-5 md:grid-cols-4 xl:grid-cols-8 xl:items-end">
+                        @csrf
+                        <div><label for="exercise_day" class="{{ $label }}">Day</label>
+                            <select id="exercise_day" name="day" required class="{{ $input }}">@foreach (MemberProfileOptions::WEEKDAYS as $value => $text)<option value="{{ $value }}" @selected(old('day') === $value)>{{ $text }}</option>@endforeach</select>
+                        </div>
+                        <div class="col-span-2"><label for="exercise_name" class="{{ $label }}">Exercise</label>
+                            <input id="exercise_name" name="exercise" required maxlength="150" list="exercise-library" value="{{ old('exercise') }}" placeholder="e.g. Bench Press" class="{{ $input }}">
+                            <datalist id="exercise-library">@foreach ($exerciseLibrary as $exerciseName)<option value="{{ $exerciseName }}"></option>@endforeach</datalist>
+                        </div>
+                        <div><label for="exercise_type" class="{{ $label }}">Exercise Type</label>
+                            <select id="exercise_type" name="exercise_type" class="{{ $input }}"><option value="">From library</option>@foreach (CatalogOptions::EXERCISE_TYPES as $value => $text)<option value="{{ $value }}" @selected(old('exercise_type') === $value)>{{ $text }}</option>@endforeach</select>
+                        </div>
+                        <div><label for="body_part" class="{{ $label }}">Body Part</label>
+                            <select id="body_part" name="body_part" class="{{ $input }}"><option value="">From library</option>@foreach (CatalogOptions::BODY_PARTS as $value => $text)<option value="{{ $value }}" @selected(old('body_part') === $value)>{{ $text }}</option>@endforeach</select>
+                        </div>
+                        <div><label for="exercise_sets" class="{{ $label }}">Sets</label><input id="exercise_sets" name="sets" type="number" min="1" max="50" value="{{ old('sets') }}" class="{{ $input }}"></div>
+                        <div><label for="exercise_reps" class="{{ $label }}">Reps</label><input id="exercise_reps" name="reps" maxlength="30" value="{{ old('reps') }}" placeholder="12-10-8" class="{{ $input }}"></div>
+                        <div><label for="exercise_time" class="{{ $label }}">Time</label><input id="exercise_time" name="time" maxlength="30" value="{{ old('time') }}" placeholder="30 sec" class="{{ $input }}"></div>
+                        <div class="col-span-2 md:col-span-4 xl:col-span-8"><button type="submit" class="{{ $primary }}">Add Exercise</button></div>
+                    </form>
+                    @php($schedule = $assignment['schedule'] ?? [])
+                    @if ($schedule === [])
+                        <p class="px-5 py-8 text-center text-sm text-slate-500">No exercises added yet. Pick a day and add the first exercise.</p>
+                    @else
+                        <div class="divide-y divide-slate-100">
+                            @foreach (MemberProfileOptions::WEEKDAYS as $dayKey => $dayName)
+                                @continue(empty($schedule[$dayKey]))
+                                <div class="overflow-x-auto">
+                                    <h3 class="bg-slate-50 px-5 py-2 text-sm font-semibold text-slate-900">{{ $dayName }} <span class="font-normal text-slate-500">· {{ count($schedule[$dayKey]) }} {{ Str::plural('exercise', count($schedule[$dayKey])) }}</span></h3>
+                                    <table class="w-full text-left text-sm">
+                                        <thead class="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                                            <tr><th scope="col" class="px-5 py-2">#</th><th scope="col" class="px-3 py-2">Exercise</th><th scope="col" class="px-3 py-2">Exercise Type</th><th scope="col" class="px-3 py-2">Body Part</th><th scope="col" class="px-3 py-2">Sets</th><th scope="col" class="px-3 py-2">Reps</th><th scope="col" class="px-3 py-2">Time</th><th scope="col" class="px-3 py-2 text-right">Action</th></tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            @foreach ($schedule[$dayKey] as $position => $row)
+                                                <tr>
+                                                    <td class="px-5 py-2 text-slate-500">{{ $position + 1 }}</td>
+                                                    <td class="px-3 py-2 font-medium text-slate-900">{{ $row['exercise'] }}</td>
+                                                    <td class="px-3 py-2 text-slate-700">{{ $row['exercise_type'] ?? '—' }}</td>
+                                                    <td class="px-3 py-2 text-slate-700">{{ $row['body_part'] ?? '—' }}</td>
+                                                    <td class="px-3 py-2 text-slate-700">{{ $row['sets'] ?? '—' }}</td>
+                                                    <td class="px-3 py-2 text-slate-700">{{ $row['reps'] ?? '—' }}</td>
+                                                    <td class="px-3 py-2 text-slate-700">{{ $row['time'] ?? '—' }}</td>
+                                                    <td class="px-3 py-2 text-right">
+                                                        <form method="POST" action="{{ route('gym.members.workout.exercises.destroy', [$member, $row['id']]) }}">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" data-confirm="Remove {{ $row['exercise'] }} from {{ $dayName }}?" class="text-sm font-medium text-rose-600 hover:text-rose-500">Remove</button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </section>
+                <section class="{{ $card }}">
                     <div class="{{ $cardTitle }}"><h2 class="text-base font-semibold text-slate-900">Recent Measurements</h2></div>
                     @if ($measurements->isEmpty())
                         <p class="px-5 py-6 text-center text-sm text-slate-500">No measurements recorded yet.</p>
@@ -446,18 +515,26 @@
                     @if ($followUps->isEmpty())
                         <p class="px-5 py-8 text-center text-sm text-slate-500">No follow ups yet.</p>
                     @else
-                        <ul class="divide-y divide-slate-100">
-                            @foreach ($followUps as $followUp)
-                                <li class="px-5 py-3 text-sm">
-                                    <div class="flex flex-wrap justify-between gap-2">
-                                        <span class="font-medium text-slate-900">{{ EnquiryOptions::label('followup_type', $followUp->type) }} · {{ EnquiryOptions::label('response', $followUp->response) }}</span>
-                                        <span class="text-xs text-slate-500">{{ $followUp->created_at->format('M j, Y g:i A') }}</span>
-                                    </div>
-                                    <p class="mt-1 text-slate-600">{{ $followUp->comment }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">Assigned to {{ $followUp->assignee?->name ?? '—' }}{{ $followUp->next_followup_date ? ' · next on '.$followUp->next_followup_date->format('M j, Y') : '' }}</p>
-                                </li>
-                            @endforeach
-                        </ul>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-slate-50 text-xs font-medium tracking-wide text-slate-500 uppercase">
+                                    <tr><th scope="col" class="px-4 py-3">Follow Up Type</th><th scope="col" class="px-3 py-3">Follow Up Date</th><th scope="col" class="px-3 py-3">Reminder Date</th><th scope="col" class="px-3 py-3">Comments</th><th scope="col" class="px-3 py-3">Follow Up Status</th><th scope="col" class="px-3 py-3">Added By</th><th scope="col" class="px-3 py-3">Follow Up By</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach ($followUps as $followUp)
+                                        <tr class="align-top">
+                                            <td class="px-4 py-3 font-medium text-slate-900">{{ EnquiryOptions::label('followup_type', $followUp->type) }}</td>
+                                            <td class="px-3 py-3 whitespace-nowrap text-slate-700">{{ $followUp->created_at->format('M j, Y g:i A') }}</td>
+                                            <td class="px-3 py-3 whitespace-nowrap text-slate-700">{{ $followUp->next_followup_date?->format('M j, Y') ?? '—' }}</td>
+                                            <td class="px-3 py-3 text-slate-600">{{ $followUp->comment ?: '—' }}</td>
+                                            <td class="px-3 py-3 text-slate-700">{{ EnquiryOptions::label('response', $followUp->response) }}</td>
+                                            <td class="px-3 py-3 text-slate-700">{{ $followUp->creator?->name ?? '—' }}</td>
+                                            <td class="px-3 py-3 text-slate-700">{{ $followUp->assignee?->name ?? '—' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
                     @endif
                 </section>
             @endif

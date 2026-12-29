@@ -12,6 +12,7 @@ use App\Models\AccountReceipt;
 use App\Models\AccountSession;
 use App\Models\Batch;
 use App\Models\Subscription;
+use App\Models\TrainerProfile;
 use App\Support\AccountOptions;
 use App\Support\AccountRegisters;
 use App\Support\AccountTransactions;
@@ -305,7 +306,10 @@ class AccountRegisterController extends Controller
     {
         $access = app(StaffAccess::class);
         abort_if($access->isStaff() && ! $access->has('subscriptions.edit'), 403);
-        $trainerIds = $context->trainers()->pluck('id')->all();
+        $branchTrainerIds = TrainerProfile::query()->atBranches([$subscription->branch_id])->pluck('user_id');
+        $current = $subscription->account_data ?? [];
+        $trainerIds = $context->trainers()->pluck('id')->intersect($branchTrainerIds)
+            ->merge(array_filter([$current['trainer_id'] ?? null, ...($current['secondary_trainer_ids'] ?? [])]))->map(fn ($id): int => (int) $id)->unique()->values()->all();
         $data = $request->validate([
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],

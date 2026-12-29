@@ -146,6 +146,10 @@ class StaffAccess
         if ($module === 'app-settings') {
             return $this->has('app_settings.enabled');
         }
+        // Changing a member's workout routine is editing the member.
+        if (str_starts_with($name, 'gym.members.workout.')) {
+            return $this->has('members.edit');
+        }
         $verb = match ($action) {
             'create', 'store', 'quick-create', 'quick-store' => 'add',
             'edit', 'update', 'stage', 'transfer' => 'edit',

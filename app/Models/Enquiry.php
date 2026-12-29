@@ -118,6 +118,14 @@ class Enquiry extends Model
     }
 
     /**
+     * The old software's member code in a search such as "YDL-16632542" or "16632542", if it looks like one.
+     */
+    public static function legacyCodeFrom(string $search): ?string
+    {
+        return preg_match('/^(?:YDL-?)?(\d{5,12})$/i', trim($search), $matches) === 1 ? 'YDL-'.$matches[1] : null;
+    }
+
+    /**
      * The client code for an enquiry id, e.g. ENQ-000042.
      */
     public static function codeFor(int $id): string
