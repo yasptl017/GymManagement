@@ -21,6 +21,9 @@
             <span class="mr-auto text-sm text-slate-500"><span data-selected-count>0</span> selected</span>
             <button name="action" value="open" data-requires-selection disabled class="{{ $button }} border-slate-300 text-slate-700 hover:bg-slate-50">Open</button>
             <button name="action" value="close" data-requires-selection disabled data-confirm="Close the selected branches?" class="{{ $button }} border-rose-200 text-rose-600 hover:bg-rose-50">Close</button>
+            @foreach (['ids', 'ids.*', 'action'] as $field)
+                @error($field)<p class="w-full text-sm text-rose-600" role="alert">{{ $message }}</p>@enderror
+            @endforeach
         </form>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">

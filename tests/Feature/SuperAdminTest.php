@@ -259,6 +259,16 @@ test('branches across gyms can be listed and closed together', function () {
     expect($this->branch->fresh()->is_active)->toBeFalse()->and($other->fresh()->is_active)->toBeFalse();
 });
 
+test('closing branches without ticking any shows why on the branches page', function () {
+    $this->actingAs($this->admin)->from(route('admin.branches.index'))
+        ->followingRedirects()
+        ->post(route('admin.branches.bulk'), ['action' => 'close'])
+        ->assertOk()
+        ->assertSee('Select at least one branch first.');
+
+    expect($this->branch->fresh()->is_active)->toBeTrue();
+});
+
 test('statistics compare the gyms and export', function () {
     Enquiry::factory()->for($this->branch)->count(2)->create(['status' => 'converted']);
     Gym::factory()->create(['name' => 'Quiet Gym']);
