@@ -30,6 +30,7 @@ class BranchLogins
             'gender' => 'other',
             'employee_type' => 'gym_owner',
         ]);
+        $profile->allow_discounting = true;
         $profile->save();
         $profile->branches()->sync([$branch->id]);
 

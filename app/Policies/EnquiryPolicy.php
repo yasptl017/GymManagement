@@ -5,20 +5,20 @@ namespace App\Policies;
 use App\Enums\UserRole;
 use App\Models\Enquiry;
 use App\Models\User;
+use App\Support\BranchContext;
 
 class EnquiryPolicy
 {
     /**
-     * Gym owners may manage enquiries that belong to one of their gym's branches.
+     * Gym owners and their staff may manage enquiries of the branches they can reach; what each staff
+     * role may do with them is checked by the gym access middleware.
      */
     public function manage(User $user, Enquiry $enquiry): bool
     {
-        if (! $user->hasRole(UserRole::GymOwner)) {
+        if (! $user->hasRole(UserRole::GymOwner) && ! $user->hasRole(UserRole::Staff)) {
             return false;
         }
 
-        $gymId = $user->gym?->id;
-
-        return $gymId !== null && $enquiry->branch()->where('gym_id', $gymId)->exists();
+        return app(BranchContext::class)->branches()->contains('id', $enquiry->branch_id);
     }
 }

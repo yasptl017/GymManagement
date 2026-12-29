@@ -58,7 +58,10 @@ class MessageCenter
                 str_starts_with($group, 'inactive_') => $profiles->whereNotNull('deactivated_at'),
                 $group === 'star_trainers' => $profiles->whereNull('deactivated_at')->where('is_star', true),
                 default => $profiles,
-            })->with($relation)->get()
+            })->whereHas($relation, fn ($profiles) => $relation === 'trainerProfile'
+                ? $profiles->atBranches($branchIds)
+                : $profiles->whereHas('branches', fn ($branches) => $branches->whereIn('branches.id', $branchIds)))
+                ->with($relation)->get()
                 ->map(fn (User $user): array => ['enquiry_id' => null, 'branch_id' => null, 'phone' => (string) ($user->{$relation}->country_code.$user->{$relation}->mobile), 'name' => $user->name]);
         } else {
             return self::clientRecipients(NotificationAudience::query($group, null, $branchIds)->get(['id', 'branch_id', 'customer_first_name', 'customer_last_name', 'country_code', 'mobile']));

@@ -48,9 +48,10 @@ class TrainerBulkActionController extends Controller
             'checked_out_at.before_or_equal' => 'The check out time cannot be in the future.',
         ]);
 
-        // Only ever touch trainers of the owner's own gym.
+        // Only ever touch trainers of the gym's branches this login can reach.
         $profiles = TrainerProfile::query()
             ->whereHas('user', fn (Builder $query) => $query->where('gym_id', $gym->id)->where('role', UserRole::Trainer))
+            ->atBranches($branchContext->branches()->pluck('id'))
             ->whereIn('user_id', $validated['ids'])
             ->get();
 

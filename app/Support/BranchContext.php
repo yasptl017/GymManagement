@@ -262,7 +262,8 @@ class BranchContext
     }
 
     /**
-     * Everyone who works for the gym: the owner first, then trainers and staff by name. Deactivated trainers are left out.
+     * Everyone who works for the gym: the signed-in user first, then trainers and staff by name. Deactivated trainers are
+     * left out, and a staff login only sees the people of the branches it can reach.
      *
      * @return Collection<int, User>
      */
@@ -278,9 +279,16 @@ class BranchContext
             return $this->employees = collect();
         }
 
+        $staffOnly = $this->request->user()?->hasRole(UserRole::Staff) ?? false;
+        $branchIds = $this->branches()->pluck('id');
+
         return $this->employees = collect([$this->request->user()])
             ->merge($gym->staff()->whereDoesntHave('trainerProfile', fn ($query) => $query->deactivated())
-                ->whereDoesntHave('staffProfile', fn ($query) => $query->whereNotNull('deactivated_at'))->orderBy('name')->get())
+                ->whereDoesntHave('staffProfile', fn ($query) => $query->whereNotNull('deactivated_at'))
+                ->when($staffOnly, fn ($query) => $query->where(fn ($query) => $query
+                    ->whereHas('staffProfile', fn ($profiles) => $profiles->whereHas('branches', fn ($branches) => $branches->whereIn('branches.id', $branchIds)))
+                    ->orWhereHas('trainerProfile', fn ($profiles) => $profiles->atBranches($branchIds))))
+                ->orderBy('name')->get())
             ->unique('id')
             ->values();
     }

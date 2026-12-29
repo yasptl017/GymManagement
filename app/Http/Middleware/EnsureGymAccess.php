@@ -51,7 +51,9 @@ class EnsureGymAccess
                 throw ValidationException::withMessages(['client_rep_id' => 'Only the owner or manager can change the client representative.']);
             }
         }
-        if (! $user->staffProfile->allow_discounting && ($request->float('discount') > 0 || $request->float('discount_amount') > 0)) {
+        // Defining a coupon's discount is not giving one; the coupon permission covers that.
+        $grantsDiscount = ! str_starts_with((string) $request->route()->getName(), 'gym.coupons.');
+        if ($grantsDiscount && ! $user->staffProfile->allow_discounting && ($request->float('discount') > 0 || $request->float('discount_amount') > 0)) {
             abort(403, 'Discounting is not allowed for this staff account.');
         }
 

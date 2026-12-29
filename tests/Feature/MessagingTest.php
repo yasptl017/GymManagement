@@ -276,7 +276,7 @@ test('an SMS template needs a valid route and template ID', function (array $inp
 test('a bulk SMS can go to star trainers or active staff only', function (string $audience, array $expected) {
     Queue::fake();
     MessagingAccount::factory()->for($this->gym)->create();
-    $trainer = fn (array $attributes): TrainerProfile => TrainerProfile::factory()->create(['user_id' => User::factory()->role(UserRole::Trainer)->create(['gym_id' => $this->gym->id]), ...$attributes]);
+    $trainer = fn (array $attributes): TrainerProfile => TrainerProfile::factory()->for($this->branch)->create(['user_id' => User::factory()->role(UserRole::Trainer)->create(['gym_id' => $this->gym->id]), ...$attributes]);
     $trainer(['mobile' => '9811111111', 'is_star' => true]);
     $trainer(['mobile' => '9822222222']);
     $trainer(['mobile' => '9833333333', 'is_star' => true, 'deactivated_at' => now()]);

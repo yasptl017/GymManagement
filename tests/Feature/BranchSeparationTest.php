@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Jobs\SendLoggedMessage;
 use App\Models\Branch;
 use App\Models\ComboOffer;
@@ -10,6 +11,8 @@ use App\Models\MembershipPlan;
 use App\Models\MessageLog;
 use App\Models\MessagingAccount;
 use App\Models\Subscription;
+use App\Models\TrainerProfile;
+use App\Models\User;
 use App\Support\BranchContext;
 use App\Support\BranchLogins;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -193,4 +196,55 @@ test('automatic messages go out from each branch\'s own account, and the gym acc
 test('the owner still sees every branch in the switcher list and reports', function () {
     $this->actingAs($this->owner)->get(route('gym.dashboard'))->assertSeeInOrder(['All branches', 'Ambaji Nagar', 'Sardar Ganj']);
     $this->put(route('gym.current-branch.update'), ['branch_id' => $this->ambaji->id])->assertSessionHas(BranchContext::SESSION_KEY, $this->ambaji->id);
+});
+
+test('a branch login edits and follows up its own enquiries but not the other branch\'s', function () {
+    $own = Enquiry::factory()->for($this->sardar)->create();
+    $other = Enquiry::factory()->for($this->ambaji)->create();
+
+    $this->actingAs($this->sardarLogin)->get(route('gym.enquiries.edit', $own))->assertOk();
+    $this->get(route('gym.enquiries.follow-ups.index', $own))->assertOk();
+    $this->get(route('gym.enquiries.edit', $other))->assertForbidden();
+    $this->get(route('gym.enquiries.follow-ups.index', $other))->assertForbidden();
+});
+
+test('a branch login sees and acts on only its own branch\'s trainers', function () {
+    $sardarTrainer = TrainerProfile::factory()->for($this->sardar)->create(['first_name' => 'Himanix', 'last_name' => 'Makwana']);
+    $sardarTrainer->user->forceFill(['gym_id' => $this->gym->id, 'name' => 'Himanix Makwana'])->save();
+    $ambajiTrainer = TrainerProfile::factory()->for($this->ambaji)->create(['first_name' => 'Princex', 'last_name' => 'Yogi']);
+    $ambajiTrainer->user->forceFill(['gym_id' => $this->gym->id, 'name' => 'Princex Yogi'])->save();
+
+    $this->actingAs($this->sardarLogin)->get(route('gym.trainers.index'))->assertSee('Himanix')->assertDontSee('Princex');
+    $this->get(route('gym.members.index'))->assertSee('Himanix Makwana')->assertDontSee('Princex Yogi');
+    $this->get(route('gym.enquiries.create'))->assertSee('Himanix Makwana')->assertDontSee('Princex Yogi');
+
+    $this->post(route('gym.trainers.bulk'), ['action' => 'deactivate', 'ids' => [$ambajiTrainer->user_id, $sardarTrainer->user_id]]);
+    expect($ambajiTrainer->fresh()->deactivated_at)->toBeNull()->and($sardarTrainer->fresh()->deactivated_at)->not->toBeNull();
+
+    resetBranchContext();
+    $this->actingAs($this->owner)->get(route('gym.trainers.index'))->assertSee('Himanix')->assertSee('Princex');
+});
+
+test('a branch login\'s team messages reach only its own branch\'s trainers', function () {
+    Queue::fake();
+    MessagingAccount::factory()->for($this->gym)->create(['branch_id' => $this->sardar->id]);
+    foreach ([[$this->sardar, '9811111111'], [$this->ambaji, '9822222222']] as [$branch, $mobile]) {
+        TrainerProfile::factory()->for($branch)->create(['mobile' => $mobile, 'user_id' => User::factory()->role(UserRole::Trainer)->create(['gym_id' => $this->gym->id])]);
+    }
+
+    $this->actingAs($this->sardarLogin)->post(route('gym.sms.bulk.send'), ['audience' => 'active_trainers', 'template_id' => 'tmplTeam', 'body' => 'Hi', 'accept_terms' => '1'])
+        ->assertSessionHasNoErrors();
+
+    expect(MessageLog::query()->pluck('recipient')->all())->toBe(['919811111111']);
+});
+
+test('a branch login can create its own percentage coupon and give discounts', function () {
+    expect($this->sardarLogin->staffProfile->allow_discounting)->toBeTrue();
+
+    $this->actingAs($this->sardarLogin)->post(route('gym.coupons.store'), [
+        'name' => 'Ten off', 'code' => 'TENOFF', 'type' => 'percentage', 'discount' => '10', 'member_type' => 'new',
+        'installment_count' => '1', 'installment_interval' => '1', 'installment_period' => 'month', 'interest_rate' => '0',
+    ])->assertSessionHasNoErrors();
+
+    expect(Coupon::query()->where('code', 'TENOFF')->sole()->branch_id)->toBe($this->sardar->id);
 });

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Gym;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\AccountFilterRequest;
 use App\Http\Requests\Gym\AccountTransactionRequest;
@@ -129,7 +130,10 @@ class AccountRegisterController extends Controller
     private function filterOptions(BranchContext $context): array
     {
         $gym = $context->gymOrFail();
-        $people = $gym->staff()->orderBy('name')->pluck('name', 'id');
+        // A staff login only filters by the people of its own branches; the owner also sees former staff.
+        $people = request()->user()?->hasRole(UserRole::Staff)
+            ? $context->employees()->sortBy('name')->pluck('name', 'id')
+            : $gym->staff()->orderBy('name')->pluck('name', 'id');
         if ($gym->owner) {
             $people->prepend($gym->owner->name, $gym->owner->id);
         }
@@ -173,7 +177,7 @@ class AccountRegisterController extends Controller
         $shareUrl = self::sharedInvoiceUrl($s);
         $whatsappUrl = $s->member->mobile ? 'https://wa.me/'.preg_replace('/\D+/', '', $s->member->country_code.$s->member->mobile).'?text='.rawurlencode(self::receiptMessage($s, $shareUrl)) : null;
 
-        return view('gym.accounts.subscription', ['subscription' => $s, 'billReps' => $billReps, 'whatsappUrl' => $whatsappUrl, 'smsReady' => MessageCenter::smsConfigured($context->gymOrFail()), 'whatsappReady' => MessageCenter::whatsappConnected($context->gymOrFail()), 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->gymOrFail()->membershipPlans()->active()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->with('creator')->orderByDesc('paid_on')->get()]);
+        return view('gym.accounts.subscription', ['subscription' => $s, 'billReps' => $billReps, 'whatsappUrl' => $whatsappUrl, 'smsReady' => MessageCenter::smsConfigured($context->gymOrFail()), 'whatsappReady' => MessageCenter::whatsappConnected($context->gymOrFail()), 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->availableIn($context->gymOrFail()->membershipPlans(), collect([$s->branch_id]))->active()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->with('creator')->orderByDesc('paid_on')->get()]);
     }
 
     public function transaction(AccountTransactionRequest $request, Subscription $subscription, BranchContext $context, AccountTransactions $transactions): RedirectResponse

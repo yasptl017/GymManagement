@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Coupon;
 use App\Models\Gym;
 use App\Models\StaffAccessControl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,4 +91,17 @@ test('activating or deactivating staff needs the edit permission and never targe
         ->assertSessionHas('status', '1 staff account deactivated.');
     expect($colleague->staffProfile->fresh()->isActive())->toBeFalse();
     expect($viewer->staffProfile->fresh()->isActive())->toBeTrue();
+});
+
+test('staff without discounting can still set up coupons but cannot give a discount on a bill', function () {
+    grantFrontDesk(['coupons.enabled', 'subscriptions.billing']);
+    $member = gymStaff($this->gym, [$this->branch], ['employee_type' => 'receptionist', 'allow_discounting' => false]);
+
+    $this->actingAs($member)->post(route('gym.coupons.store'), [
+        'name' => 'Ten off', 'code' => 'TENOFF', 'type' => 'percentage', 'discount' => '10', 'member_type' => 'new',
+        'installment_count' => '1', 'installment_interval' => '1', 'installment_period' => 'month', 'interest_rate' => '0',
+    ])->assertSessionHasNoErrors();
+    expect(Coupon::query()->where('code', 'TENOFF')->exists())->toBeTrue();
+
+    $this->post(route('gym.billing.store'), ['discount' => '100'])->assertForbidden();
 });

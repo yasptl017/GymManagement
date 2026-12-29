@@ -240,6 +240,7 @@ class TrainerController extends Controller
             'selectedBranch' => $selected,
             'trainers' => TrainerProfile::query()
                 ->whereHas('user', fn (Builder $query) => $query->where('gym_id', $branchContext->gymOrFail()->id)->where('role', UserRole::Trainer))
+                ->atBranches($branchContext->branches()->pluck('id'))
                 ->active()
                 ->whereNot(fn (Builder $query) => $query->atBranches([$selected->id]))
                 ->with(['user:id,name,email', 'branch:id,name'])
@@ -256,11 +257,10 @@ class TrainerController extends Controller
     private function scoped(BranchContext $branchContext): Builder
     {
         $gym = $branchContext->gymOrFail();
-        $selected = $branchContext->selected();
 
         return TrainerProfile::query()
             ->whereHas('user', fn (Builder $query) => $query->where('gym_id', $gym->id)->where('role', UserRole::Trainer))
-            ->when($selected, fn (Builder $query) => $query->atBranches([$selected->id]));
+            ->atBranches($branchContext->inScope()->pluck('id'));
     }
 
     /**
