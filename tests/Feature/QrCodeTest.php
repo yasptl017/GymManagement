@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\FitnessCenterSetting;
 use App\Models\Gym;
 use App\Models\StaffAccessControl;
+use App\Support\PublicUrl;
 use App\Support\WebLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -144,4 +145,29 @@ test('staff with fitness center view access see QR codes but cannot change page 
     $this->get(route('gym.qr-codes.index'))->assertOk();
     $this->get(route('gym.qr-codes.page-settings.edit'))->assertOk();
     $this->put(route('gym.qr-codes.page-settings.update'), ['action' => 'save', 'links' => [webLinkRow()]])->assertForbidden();
+});
+
+test('links use the live domain from APP_URL even when the server sees itself as 127.0.0.1', function () {
+    config(['app.url' => 'https://redcross.example']);
+    PublicUrl::configure();
+    $code = $this->branch->publicCode();
+
+    $this->actingAs($this->owner)->get('http://127.0.0.1:8000/gym/qr-codes')
+        ->assertOk()
+        ->assertSee('https://redcross.example/c/'.$code.'/enquiry', false)
+        ->assertDontSee('http://127.0.0.1')
+        ->assertDontSee('These links use a local address');
+});
+
+test('links follow the domain a hosting proxy passes on while APP_URL is still local', function () {
+    $this->actingAs($this->owner)->get('http://127.0.0.1:8000/gym/qr-codes', ['X-Forwarded-Host' => 'gym.example.com', 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Port' => '443'])
+        ->assertOk()
+        ->assertSee('https://gym.example.com/', false)
+        ->assertDontSee('These links use a local address');
+});
+
+test('the page warns when its links only work on this computer', function () {
+    $this->actingAs($this->owner)->get('http://127.0.0.1:8000/gym/qr-codes')
+        ->assertOk()
+        ->assertSee(['These links use a local address (127.0.0.1)', 'APP_URL=https://yourgym.com']);
 });

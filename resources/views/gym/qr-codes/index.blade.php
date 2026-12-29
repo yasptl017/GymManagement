@@ -29,6 +29,13 @@
 
     <p class="text-sm text-slate-600">Click here to Mark your Attendance: the Check(In/Out) button opens the page members use to check in.</p>
 
+    @if (\App\Support\PublicUrl::isLocal($checkInUrl))
+        <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
+            <p class="font-medium">These links use a local address ({{ parse_url($checkInUrl, PHP_URL_HOST) }}), so they only open on this computer and the QR codes will not work on phones.</p>
+            <p class="mt-1">On the live server, put your website address in the <code>.env</code> file, for example <code>APP_URL=https://yourgym.com</code>, then run <code>php artisan config:clear</code>. The links and QR codes then use your domain.</p>
+        </div>
+    @endif
+
     <section class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">

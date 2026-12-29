@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
         ]);
 
+        // Hosting that passes requests on through its own proxy tells the real domain in these headers.
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
+
         $middleware->trimStrings(except: ['smtp_password', 'vendor_auth_api_key']);
         $middleware->validateCsrfTokens(except: ['iclock/*']);
 
