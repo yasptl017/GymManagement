@@ -25,7 +25,7 @@ class MemberImportController extends Controller
 
         return view('gym.members.import', [
             'branches' => $context->branches(),
-            'plans' => $gym->membershipPlans()->active()->orderBy('name')->get(),
+            'plans' => $context->availableIn($gym->membershipPlans())->active()->orderBy('name')->get(),
             'selectedBranch' => $context->selected(),
             'errorCount' => $this->entries($context)->count(),
         ]);

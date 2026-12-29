@@ -36,8 +36,70 @@ class SaveFitnessCenterRequest extends FormRequest
         return $this->input('action') === 'next';
     }
 
+    /**
+     * Fields of the branch login options, offered only when a center is created.
+     */
+    public const array ACCESS_FIELDS = ['separate_login', 'private_data', 'login_on_switch', 'login_name', 'login_email', 'login_password', 'login_password_confirmation'];
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('login_email'))) {
+            $this->merge(['login_email' => strtolower(trim($this->input('login_email')))]);
+        }
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
+    {
+        return [...$this->stepRules(), ...($this->route('center') === null ? $this->accessRules() : [])];
+    }
+
+    /**
+     * Rules for the optional branch login: a separate account for the branch, which a private branch
+     * and a branch that asks for its login on every switch both need.
+     *
+     * @return array<string, mixed>
+     */
+    private function accessRules(): array
+    {
+        return [
+            'separate_login' => ['nullable', 'boolean', 'accepted_if:private_data,1', 'accepted_if:login_on_switch,1'],
+            'private_data' => ['nullable', 'boolean'],
+            'login_on_switch' => ['nullable', 'boolean'],
+            'login_name' => ['nullable', 'required_if_accepted:separate_login', 'string', 'max:255'],
+            'login_email' => ['nullable', 'required_if_accepted:separate_login', 'email', 'max:255', Rule::unique('users', 'email')],
+            'login_password' => ['nullable', 'required_if_accepted:separate_login', 'string', 'min:8', 'max:255', 'confirmed'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['separate_login.accepted_if' => 'A private branch, or one that asks for its login when switching, needs a separate login.'];
+    }
+
+    /**
+     * The chosen branch login options, or null when the branch shares the gym's logins.
+     *
+     * @return array{private: bool, login_on_switch: bool, name: string, email: string, password: string}|null
+     */
+    public function accessOptions(): ?array
+    {
+        if ($this->route('center') !== null || ! $this->boolean('separate_login')) {
+            return null;
+        }
+
+        return [
+            'private' => $this->boolean('private_data'),
+            'login_on_switch' => $this->boolean('login_on_switch'),
+            'name' => $this->validated('login_name'),
+            'email' => $this->validated('login_email'),
+            'password' => $this->validated('login_password'),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function stepRules(): array
     {
         return match ($this->step()) {
             1 => [
@@ -114,6 +176,7 @@ class SaveFitnessCenterRequest extends FormRequest
             'sessions.2.from' => 'session 2 from time', 'sessions.2.to' => 'session 2 to time',
             'sessions.3.from' => 'session 3 from time', 'sessions.3.to' => 'session 3 to time',
             'pan' => 'company PAN', 'gst_registered' => 'GST registered', 'gst_number' => 'GST number',
+            'login_name' => 'login name', 'login_email' => 'login email', 'login_password' => 'login password',
         ];
     }
 
@@ -157,7 +220,7 @@ class SaveFitnessCenterRequest extends FormRequest
             return ['working_days' => array_values(array_intersect(FitnessCenterOptions::DAYS, $data['working_days'])), 'sessions' => $sessions];
         }
 
-        $profile = collect($data)->except(['name', 'phone', 'city'])->all();
+        $profile = collect($data)->except(['name', 'phone', 'city', ...self::ACCESS_FIELDS])->all();
         if ($this->step() === 4) {
             $profile['gst_registered'] = $this->boolean('gst_registered');
             $profile['gst_number'] = $profile['gst_registered'] ? $profile['gst_number'] : null;

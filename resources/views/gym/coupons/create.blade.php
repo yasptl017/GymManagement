@@ -39,6 +39,7 @@
         {{-- Coupon --}}
         <x-form.section title="Coupon" description="Name the coupon and choose the discount it gives." icon="credit-card">
             <x-form.input name="name" :value="$values['name'] ?? null" label="Coupon Name" placeholder="e.g. 30% Off for first 100 memberships" maxlength="200" required class="sm:col-span-2" />
+            <x-form.available-at :record="$coupon" />
             <x-form.input name="code" :value="$values['code'] ?? null" label="Coupon Code" placeholder="e.g. 40FIRST100" maxlength="32" hint="Letters, numbers, dashes and underscores. Saved in capitals." required class="uppercase" />
             <x-form.select name="type" label="Coupon Type" :options="CouponOptions::for('type')" :value="$type" :placeholder="null" required />
             <div data-show-if="type={{ implode('|', $discountTypes) }}" @class(['hidden' => ! in_array($type, $discountTypes, true)])>

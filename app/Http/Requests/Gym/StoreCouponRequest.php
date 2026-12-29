@@ -59,7 +59,7 @@ class StoreCouponRequest extends FormRequest
                 in_array($type, CouponOptions::PERCENTAGE_TYPES, true) ? 'max:100' : 'max:9999999',
             ],
             'fitness_service' => ['nullable', 'prohibits:membership_plan_id', Rule::in(array_keys(CouponOptions::fitnessServices()))],
-            'membership_plan_id' => ['nullable', 'integer', Rule::exists('membership_plans', 'id')->where('gym_id', $gym?->id)],
+            'membership_plan_id' => ['nullable', 'integer', Rule::exists('membership_plans', 'id')->where('gym_id', $gym?->id)->where(fn ($query) => app(BranchContext::class)->availableIn($query))],
             'member_code' => ['nullable', 'string', 'max:32'],
             'member_type' => ['required', Rule::in(CouponOptions::keys('member_type'))],
             'starts_on' => ['nullable', 'date'],

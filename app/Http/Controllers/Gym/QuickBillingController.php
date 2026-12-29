@@ -30,7 +30,7 @@ class QuickBillingController extends Controller
         $gym = $branchContext->gymOrFail();
         $branches = $branchContext->branches();
         $memberCode = $request->string('member')->trim()->toString();
-        $plans = $gym->membershipPlans()->active()->orderBy('app_sequence')->orderBy('name')->get();
+        $plans = $branchContext->availableIn($gym->membershipPlans())->active()->orderBy('app_sequence')->orderBy('name')->get();
         $kind = in_array($request->query('kind'), ['pt', 'trial'], true) ? (string) $request->query('kind') : null;
         $kindPlans = match ($kind) {
             'pt' => $plans->filter(fn (MembershipPlan $plan): bool => in_array(MembershipPlanOptions::PersonalTrainingCategory, $plan->categories ?? [], true))->values(),

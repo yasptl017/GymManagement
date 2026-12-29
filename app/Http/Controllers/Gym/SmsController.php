@@ -34,7 +34,7 @@ class SmsController extends Controller
 
     private function account(BranchContext $context): MessagingAccount
     {
-        return MessagingAccount::for($context->gymOrFail(), 'msg91');
+        return MessagingAccount::for($context->gymOrFail(), 'msg91', $context->loginBranch());
     }
 
     public function balance(BranchContext $context): View
@@ -130,7 +130,7 @@ class SmsController extends Controller
             return back()->withErrors(['mobile' => 'Save your MSG91 settings before sending a test SMS.']);
         }
         $log = $context->gymOrFail()->messageLogs()->create([
-            'created_by' => $request->user()->id, 'channel' => 'sms', 'provider' => 'msg91', 'source' => 'TEST',
+            'branch_id' => $context->loginBranch()?->id, 'created_by' => $request->user()->id, 'channel' => 'sms', 'provider' => 'msg91', 'source' => 'TEST',
             'recipient' => WhatsappCloudApi::normalizePhone($data['mobile']), 'body' => 'Test of template '.$data['template_id'],
             'payload' => ['template_id' => $data['template_id'], 'variables' => ['name' => $request->user()->name]], 'status' => 'QUEUED', 'credits' => 1,
         ]);
@@ -186,7 +186,7 @@ class SmsController extends Controller
             return $this->historyPage($request, $context, 'bulk');
         }
         $gym = $context->gymOrFail();
-        $campaigns = MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'sms')->where('source', 'BULK')
+        $campaigns = MessageCenter::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'sms')->where('source', 'BULK'))
             ->selectRaw("batch, min(created_at) as sent_at, max(body) as body, count(*) as total, sum(case when status = 'SENT' then 1 else 0 end) as sent, sum(case when status = 'FAILED' then 1 else 0 end) as failed, sum(credits) as credits")
             ->groupBy('batch')->orderByDesc('sent_at')->paginate(25);
 
@@ -204,7 +204,7 @@ class SmsController extends Controller
         return view('gym.messaging.history', [
             'channel' => 'sms', 'kind' => $kind, 'stats' => MessageCenter::stats($gym, 'sms', 30), 'days' => 30,
             'logs' => MessageCenter::history($gym, 'sms', [...$filters, 'batches' => $kind])->with('client')->latest('id')->paginate(25)->withQueryString(),
-            'sources' => MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'sms')->distinct()->orderBy('source')->pluck('source')->all(),
+            'sources' => MessageCenter::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'sms'))->distinct()->orderBy('source')->pluck('source')->all(),
         ]);
     }
 

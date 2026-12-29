@@ -55,6 +55,7 @@ class Branch extends Model
         return [
             'is_active' => 'boolean',
             'profile' => 'array',
+            'login_on_switch' => 'boolean',
         ];
     }
 
@@ -66,5 +67,15 @@ class Branch extends Model
     public function gym(): BelongsTo
     {
         return $this->belongsTo(Gym::class);
+    }
+
+    /**
+     * The account made for this branch alone, when it was given its own login.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function loginUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'login_user_id');
     }
 }

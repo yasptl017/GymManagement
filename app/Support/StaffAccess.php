@@ -33,6 +33,28 @@ class StaffAccess
             ->pluck('branch_id')->map(fn ($id): int => (int) $id)->all();
     }
 
+    /**
+     * Pages a branch's own login leaves to the main owner: adding branches, and the gym-wide WhatsApp
+     * Cloud API and Facebook connections.
+     *
+     * @var list<string>
+     */
+    public const array OWNER_ONLY_FOR_BRANCH_LOGINS = [
+        'gym.fitness-center.centers.create', 'gym.fitness-center.centers.store', 'gym.fitness-center.centers.login.',
+        'gym.notifications.whatsapp.', 'gym.notifications.whatsapp-api.', 'gym.ads-connect.',
+    ];
+
+    public static function isOwnerOnlyForBranchLogins(string $name): bool
+    {
+        foreach (self::OWNER_ONLY_FOR_BRANCH_LOGINS as $prefix) {
+            if ($name === $prefix || (str_ends_with($prefix, '.') && str_starts_with($name, $prefix))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function control(): ?StaffAccessControl
     {
         return $this->control ??= StaffAccessControl::query()->where('gym_id', $this->request->user()?->gym_id)->first();
@@ -67,6 +89,9 @@ class StaffAccess
             return true;
         }
         if (str_starts_with($name, 'gym.staff.access.')) {
+            return false;
+        }
+        if (app(BranchContext::class)->loginBranch() !== null && self::isOwnerOnlyForBranchLogins($name)) {
             return false;
         }
 

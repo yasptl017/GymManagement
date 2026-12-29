@@ -19,12 +19,20 @@ class BranchSwitcher extends Component
     public ?Branch $selected;
 
     /**
+     * Branches reached by signing in again with their own login.
+     *
+     * @var Collection<int, Branch>
+     */
+    public Collection $loginTargets;
+
+    /**
      * Create a new component instance.
      */
     public function __construct(BranchContext $branchContext)
     {
         $this->branches = $branchContext->branches();
         $this->selected = $branchContext->selected();
+        $this->loginTargets = $branchContext->loginTargets();
     }
 
     /**

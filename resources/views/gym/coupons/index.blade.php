@@ -102,6 +102,7 @@
                                 </td>
                                 <td class="px-4 py-3 text-slate-600">
                                     {{ $appliesTo($coupon) }}
+                                    <p class="text-xs text-slate-500">{{ $coupon->branch?->name ?? 'All branches' }}</p>
                                     @if ($coupon->member_code)
                                         <p class="text-xs text-slate-500">Member {{ $coupon->member_code }} only</p>
                                     @endif
@@ -117,7 +118,7 @@
                                 <td class="px-4 py-3">
                                     <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $statusClasses[$coupon->status] }}">{{ $statusLabels[$coupon->status] }}</span>
                                 </td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap"><a href="{{ route('gym.coupons.edit', $coupon) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</a></td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap">@if ($coupon->branch_id === null && app(\App\Support\BranchContext::class)->loginBranch())<span class="text-xs text-slate-500">Shared by owner</span>@else<a href="{{ route('gym.coupons.edit', $coupon) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</a>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>

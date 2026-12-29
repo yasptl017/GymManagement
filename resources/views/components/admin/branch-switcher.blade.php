@@ -43,7 +43,7 @@
                 @endif
             </button>
 
-            @foreach ($branches as $branch)
+            @foreach ($branches->reject(fn ($branch) => $loginTargets->contains('id', $branch->id)) as $branch)
                 <button
                     type="submit"
                     name="branch_id"
@@ -64,6 +64,25 @@
                     @endif
                 </button>
             @endforeach
+
+            @if ($loginTargets->isNotEmpty())
+                <p class="mt-1 border-t border-slate-100 px-3 pt-2.5 pb-1 text-xs font-semibold tracking-wider text-slate-400 uppercase">Separate login</p>
+                @foreach ($loginTargets as $branch)
+                    <button
+                        type="submit"
+                        name="branch_id"
+                        value="{{ $branch->id }}"
+                        data-confirm="You will be signed out. Sign in with the {{ $branch->name }} login to open it."
+                        class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                    >
+                        <x-admin.icon name="lock" class="size-4 opacity-70" />
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate font-medium">{{ $branch->name }}</span>
+                            <span class="block truncate text-xs text-slate-500">Sign in to switch</span>
+                        </span>
+                    </button>
+                @endforeach
+            @endif
         </form>
 
         <a href="{{ route('gym.branches.index') }}" class="mt-1 flex items-center gap-2 border-t border-slate-100 px-3 pt-2.5 pb-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-500">

@@ -32,7 +32,7 @@ class MemberComboController extends Controller
         $gym = $context->gymOrFail();
 
         $data = $request->validate([
-            'combo_offer_id' => ['required', 'integer', Rule::exists('combo_offers', 'id')->where('gym_id', $gym->id)->whereNull('deactivated_at')],
+            'combo_offer_id' => ['required', 'integer', Rule::exists('combo_offers', 'id')->where('gym_id', $gym->id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $member->branch_id))->whereNull('deactivated_at')],
             'start_date' => ['required', 'date_format:Y-m-d'],
             'received_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
             'payment_mode' => ['required_with:received_amount', 'nullable', Rule::in(array_keys(AccountOptions::PAYMENT_MODES))],

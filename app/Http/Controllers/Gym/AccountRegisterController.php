@@ -137,9 +137,9 @@ class AccountRegisterController extends Controller
         return [
             'people' => $people->all(),
             'trainers' => $gym->staff()->whereHas('trainerProfile', fn ($q) => $q->atBranches($context->branches()->pluck('id')))->orderBy('name')->pluck('name', 'id')->all(),
-            'plans' => $gym->membershipPlans()->orderBy('name')->pluck('name', 'id')->all(),
+            'plans' => $context->availableIn($gym->membershipPlans())->orderBy('name')->pluck('name', 'id')->all(),
             'services' => MembershipPlanOptions::offered($gym),
-            'coupons' => $gym->coupons()->orderBy('name')->pluck('name', 'id')->all(),
+            'coupons' => $context->availableIn($gym->coupons())->orderBy('name')->pluck('name', 'id')->all(),
             'batches' => Batch::query()->whereIn('branch_id', $context->inScope()->pluck('id'))->orderBy('name')->pluck('name', 'id')->all(),
         ];
     }

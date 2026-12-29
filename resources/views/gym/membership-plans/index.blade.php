@@ -104,14 +104,14 @@
                                 @endif
                             </td>
                             <td class="px-3 py-3 font-mono text-xs whitespace-nowrap text-slate-600">{{ $plan->code }}</td>
-                            <td class="px-3 py-3 text-slate-600">{{ $gymName }}</td>
+                            <td class="px-3 py-3 text-slate-600">{{ $plan->branch?->name ?? 'All branches' }}</td>
                             <td class="px-3 py-3 text-xs text-slate-600">{{ implode(', ', $plan->category_labels) }}</td>
                             <td class="px-3 py-3"><x-admin.status-badge :status="$plan->deactivated_at ? 'closed' : 'active'">{{ $plan->deactivated_at ? 'Deactivated' : 'Active' }}</x-admin.status-badge></td>
                             <td class="px-3 py-3 whitespace-nowrap text-slate-600">{{ $plan->tenure_label }}</td>
                             <td class="px-3 py-3 text-right whitespace-nowrap text-slate-700 tabular-nums">₹{{ number_format($plan->price, 2) }}</td>
                             <td class="px-3 py-3 text-right whitespace-nowrap text-slate-700 tabular-nums">{{ $plan->discounted_price !== null ? '₹'.number_format($plan->discounted_price, 2) : '—' }}</td>
                             <td class="px-3 py-3 text-xs text-slate-600">{{ $plan->creator?->name ?? '—' }}</td>
-                            <td class="px-3 py-3 text-right whitespace-nowrap"><a href="{{ route('gym.membership-plans.edit', $plan) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">View/Edit</a></td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap">@if ($plan->branch_id === null && app(\App\Support\BranchContext::class)->loginBranch())<span class="text-xs text-slate-500">Shared by owner</span>@else<a href="{{ route('gym.membership-plans.edit', $plan) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">View/Edit</a>@endif</td>
                         </tr>
                     @empty
                         <tr>

@@ -60,7 +60,7 @@ class AccountTransactions
                 $s->payment_status = self::cents($s->paid_amount) + self::cents($s->written_off) >= $total ? 'paid' : 'pending';
                 $snapshot += ['Receipt No.' => 'REC-'.str_pad((string) $receipt->id, 6, '0', STR_PAD_LEFT), 'Receipt Date' => $data['date'], 'Write Off Amount' => $receipt->amount];
             } elseif ($op === 'coupon') {
-                $coupon = Coupon::query()->where('gym_id', $context->gymOrFail()->id)->where('code', $data['coupon_code'])->lockForUpdate()->first();
+                $coupon = Coupon::query()->where('gym_id', $context->gymOrFail()->id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $s->branch_id))->where('code', $data['coupon_code'])->lockForUpdate()->first();
                 $eligible = $coupon && $coupon->status === 'active' && empty($meta['coupon_id']);
                 if ($eligible) {
                     $eligible = (! $coupon->membership_plan_id || $coupon->membership_plan_id === $s->membership_plan_id)
@@ -116,7 +116,7 @@ class AccountTransactions
                 $s->total_price = ($total + $fee) / 100;
                 $kind = 'transfer-register';
             } elseif (in_array($op, ['upgrade', 'downgrade'], true)) {
-                $plan = MembershipPlan::query()->where('gym_id', $context->gymOrFail()->id)->findOrFail($data['plan_id']);
+                $plan = MembershipPlan::query()->where('gym_id', $context->gymOrFail()->id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $s->branch_id))->findOrFail($data['plan_id']);
                 $new = self::cents($data['new_price']);
                 if (($op === 'upgrade' && $new < $total) || ($op === 'downgrade' && $new > $total) || $new < $paid + $written) {
                     throw ValidationException::withMessages(['new_price' => 'Check the new price. Refund any excess payment before reducing the price below the settled amount.']);

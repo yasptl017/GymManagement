@@ -68,7 +68,7 @@
                 <li class="flex items-start gap-2"><x-admin.icon name="phone" class="mt-0.5 size-4 shrink-0 text-slate-400" /> {{ $profile->phone }}</li>
                 <li class="flex items-start gap-2 break-all"><x-admin.icon name="chat" class="mt-0.5 size-4 shrink-0 text-slate-400" /> {{ $member->email }}</li>
                 <li class="flex items-start gap-2"><x-admin.icon name="building" class="mt-0.5 size-4 shrink-0 text-slate-400" /> {{ $profile->address ?: 'No address added' }}</li>
-                <li class="flex items-start gap-2"><x-admin.icon name="calendar" class="mt-0.5 size-4 shrink-0 text-slate-400" /> Born {{ $profile->date_of_birth->format('F j, Y') }}</li>
+                @if ($profile->date_of_birth)<li class="flex items-start gap-2"><x-admin.icon name="calendar" class="mt-0.5 size-4 shrink-0 text-slate-400" /> Born {{ $profile->date_of_birth->format('F j, Y') }}</li>@endif
             </ul>
         </section>
 
@@ -78,8 +78,8 @@
                 <section class="rounded-xl border border-slate-200 bg-white">
                     <h2 class="border-b border-slate-200 px-5 py-3 text-base font-semibold text-slate-900">Staff Details</h2>
                     <dl class="divide-y divide-slate-100 px-5">
-                        <div class="{{ $detail }}"><dt class="text-slate-500">Date of Birth</dt><dd class="text-slate-900">{{ $profile->date_of_birth->format('F j, Y') }}</dd></div>
-                        <div class="{{ $detail }}"><dt class="text-slate-500">Age</dt><dd class="text-slate-900">{{ $profile->date_of_birth->age }} Years</dd></div>
+                        <div class="{{ $detail }}"><dt class="text-slate-500">Date of Birth</dt><dd class="text-slate-900">{{ $profile->date_of_birth?->format('F j, Y') ?? '-' }}</dd></div>
+                        <div class="{{ $detail }}"><dt class="text-slate-500">Age</dt><dd class="text-slate-900">{{ $profile->date_of_birth ? $profile->date_of_birth->age.' Years' : '-' }}</dd></div>
                         <div class="{{ $detail }}"><dt class="text-slate-500">Gender</dt><dd class="text-slate-900">{{ EnquiryOptions::label('gender', $profile->gender) }}</dd></div>
                         <div class="{{ $detail }}"><dt class="text-slate-500">Account Type</dt><dd class="text-slate-900">{{ $profile->employee_type_label }}</dd></div>
                         <div class="{{ $detail }}"><dt class="text-slate-500">Designation</dt><dd class="text-slate-900">{{ $profile->designation_label ?? '—' }}</dd></div>

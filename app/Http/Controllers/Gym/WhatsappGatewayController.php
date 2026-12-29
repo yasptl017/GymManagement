@@ -27,7 +27,7 @@ class WhatsappGatewayController extends Controller
 {
     private function account(BranchContext $context): MessagingAccount
     {
-        return MessagingAccount::for($context->gymOrFail(), 'ultramsg');
+        return MessagingAccount::for($context->gymOrFail(), 'ultramsg', $context->loginBranch());
     }
 
     private function configured(MessagingAccount $account): bool
@@ -112,7 +112,7 @@ class WhatsappGatewayController extends Controller
             return back()->withErrors(['mobile' => 'Save your WhatsApp gateway before sending a test message.']);
         }
         $log = $context->gymOrFail()->messageLogs()->create([
-            'created_by' => $request->user()->id, 'channel' => 'whatsapp', 'provider' => 'ultramsg', 'source' => 'TEST',
+            'branch_id' => $context->loginBranch()?->id, 'created_by' => $request->user()->id, 'channel' => 'whatsapp', 'provider' => 'ultramsg', 'source' => 'TEST',
             'recipient' => WhatsappCloudApi::normalizePhone(ltrim($data['country_code'], '+').preg_replace('/\D+/', '', $data['mobile'])), 'body' => $data['body'], 'status' => 'QUEUED',
         ]);
         SendLoggedMessage::dispatchSync($log);
@@ -171,7 +171,7 @@ class WhatsappGatewayController extends Controller
         return view('gym.messaging.history', [
             'channel' => 'whatsapp', 'kind' => 'all', 'stats' => MessageCenter::stats($gym, 'whatsapp', 7), 'days' => 7,
             'logs' => MessageCenter::history($gym, 'whatsapp', $filters)->with('client')->latest('id')->paginate(25)->withQueryString(),
-            'sources' => MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'whatsapp')->distinct()->orderBy('source')->pluck('source')->all(),
+            'sources' => MessageCenter::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'whatsapp'))->distinct()->orderBy('source')->pluck('source')->all(),
         ]);
     }
 

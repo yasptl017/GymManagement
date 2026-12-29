@@ -43,6 +43,7 @@
         {{-- Basic information --}}
         <x-form.section title="Basic Information" description="Fill in basic information for documentation purpose." icon="user">
             <x-form.input name="name" label="Membership Plan Name" :value="$values['name'] ?? null" placeholder="e.g. Platinum membership" maxlength="200" required class="sm:col-span-2" />
+            <x-form.available-at :record="$plan" />
             <x-form.textarea name="description" label="Membership Plan Description" :value="$values['description'] ?? null" rows="4" class="sm:col-span-2 xl:col-span-3" />
 
             <fieldset class="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-3">

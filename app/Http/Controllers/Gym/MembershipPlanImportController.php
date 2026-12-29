@@ -108,9 +108,11 @@ class MembershipPlanImportController extends Controller
         }
         fclose($handle);
 
-        DB::transaction(function () use ($plans, $gym, $request): void {
+        $branchId = $branchContext->loginBranch()?->id;
+        DB::transaction(function () use ($plans, $gym, $request, $branchId): void {
             foreach ($plans as $attributes) {
                 $plan = $gym->membershipPlans()->make([...$attributes, 'show_in_app' => true, 'is_free_trial' => false, 'is_one_time' => false]);
+                $plan->branch_id = $branchId;
                 $plan->created_by = $request->user()->id;
                 $plan->save();
             }

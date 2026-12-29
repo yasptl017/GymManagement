@@ -33,6 +33,7 @@
 
         <x-form.section title="Combo Offer" description="Name the offer, then tick the membership plans it includes." icon="credit-card">
             <x-form.input name="name" label="Combo Offer Name" placeholder="Enter offer name" maxlength="200" required class="sm:col-span-2" />
+            <x-form.available-at />
             <div class="flex flex-col gap-1.5">
                 <label for="plan_category" class="text-sm font-medium text-slate-700">Select Plan Category</label>
                 <select id="plan_category" data-filter-rows="combo-plans" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">

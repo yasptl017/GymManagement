@@ -127,6 +127,40 @@
                     <p>Support: {{ $detail(collect([$profile['support_email'] ?? null, $profile['support_mobile'] ?? null])->filter()->implode(', ')) }}</p>
                 </div>
             </section>
+            @if (auth()->user()->hasRole(\App\Enums\UserRole::GymOwner))
+                @php($checkboxClass = 'size-4 rounded border-slate-300 accent-indigo-600')
+                <section class="rounded-xl border border-slate-200 bg-white p-5" id="branch-login">
+                    <h2 class="text-base font-semibold text-slate-900">Branch Login</h2>
+                    @if ($branch->loginUser)
+                        <p class="mt-2 text-sm text-slate-600">This branch has its own login: <span class="font-medium text-slate-900">{{ $branch->loginUser->email }}</span>. It opens this branch only. You still see this branch's data with your login.</p>
+                        <form method="POST" action="{{ route('gym.fitness-center.centers.login.update', $branch) }}" class="mt-4 flex flex-col gap-3">
+                            @csrf
+                            @method('PUT')
+                            <label class="flex items-start gap-2 text-sm text-slate-700">
+                                <input type="checkbox" name="login_on_switch" value="1" @checked(old('login_on_switch', $branch->login_on_switch)) class="{{ $checkboxClass }} mt-0.5">
+                                <span><span class="font-medium">Ask for the branch login when switching</span><span class="block text-slate-500">Switching to or from this branch signs out and opens the login page.</span></span>
+                            </label>
+                            <x-form.input name="login_password" label="New Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" hint="Leave empty to keep the current password." />
+                            <x-form.input name="login_password_confirmation" label="Confirm New Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" />
+                            <div><button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Save Branch Login</button></div>
+                        </form>
+                    @else
+                        <p class="mt-2 text-sm text-slate-600">Create a <span class="font-medium">new login (email + password)</span> that opens this branch only. Your own login keeps seeing everything. To hide a branch's data completely, add it as a new branch with "Keep this branch's data hidden" ticked.</p>
+                        <form method="POST" action="{{ route('gym.fitness-center.centers.login.store', $branch) }}" class="mt-4 flex flex-col gap-3">
+                            @csrf
+                            <x-form.input name="login_name" label="Login Name" maxlength="255" required />
+                            <x-form.input name="login_email" label="Login Email" type="email" maxlength="255" autocomplete="off" required />
+                            <x-form.input name="login_password" label="Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" hint="At least 8 characters." required />
+                            <x-form.input name="login_password_confirmation" label="Confirm Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" required />
+                            <label class="flex items-start gap-2 text-sm text-slate-700">
+                                <input type="checkbox" name="login_on_switch" value="1" @checked(old('login_on_switch')) class="{{ $checkboxClass }} mt-0.5">
+                                <span><span class="font-medium">Ask for the branch login when switching</span><span class="block text-slate-500">Switching to or from this branch signs out and opens the login page.</span></span>
+                            </label>
+                            <div><button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Create Branch Login</button></div>
+                        </form>
+                    @endif
+                </section>
+            @endif
         </div>
     </div>
 </x-layouts.admin>

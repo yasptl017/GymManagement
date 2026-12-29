@@ -29,6 +29,14 @@
 
             <main class="flex-1 px-4 py-6 sm:px-6 lg:py-8">
                 <div class="flex w-full flex-col gap-6">
+                    @if (session()->has(\App\Http\Controllers\ImpersonationController::SESSION_KEY))
+                        <form method="POST" action="{{ route('impersonation.destroy') }}" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                            @csrf
+                            @method('DELETE')
+                            <span>Super admin view: you are signed in as <span class="font-semibold">{{ auth()->user()->name }}</span>. Changes are saved as this user.</span>
+                            <button class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500">Return to Super Admin</button>
+                        </form>
+                    @endif
                     @isset($header)
                         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                             {{ $header }}

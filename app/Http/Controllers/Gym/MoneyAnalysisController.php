@@ -217,7 +217,7 @@ class MoneyAnalysisController extends Controller
     {
         $gym = $branchContext->gymOrFail();
         $money = $this->money($branchContext);
-        $plans = MembershipPlan::query()->where('gym_id', $gym->id)->orderBy('name')->pluck('name', 'id');
+        $plans = $branchContext->availableIn(MembershipPlan::query()->where('gym_id', $gym->id))->orderBy('name')->pluck('name', 'id');
         $batches = Batch::query()->whereIn('branch_id', $branchContext->branches()->pluck('id'))->orderBy('name')->pluck('name', 'id');
         $employeeIds = $branchContext->employees()->pluck('id')->map(fn (int $id): string => (string) $id)->all();
         $filters = $request->validate([

@@ -65,6 +65,43 @@
                 <x-form.input name="phone" label="Mobile" :value="$branch->phone" maxlength="32" required />
                 <x-form.input name="landline" label="Toll Free / Landline" :value="$value('landline')" maxlength="32" />
             </x-form.section>
+
+            @unless ($branch->exists)
+                <x-form.section title="Branch Login (Optional)" description="Leave all boxes unticked to manage this branch with your own login, like your other branches." icon="users">
+                    <div class="rounded-lg border border-indigo-100 bg-indigo-50 p-4 text-sm text-slate-700 sm:col-span-2 xl:col-span-3">
+                        <p class="font-semibold text-slate-900">How this works</p>
+                        <ol class="mt-2 list-decimal space-y-1 pl-5">
+                            <li><span class="font-medium">Tick box 1</span> and a <span class="font-medium">new login (email + password) is created</span> for this branch when you save. That login opens this branch only.</li>
+                            <li><span class="font-medium">Tick box 2 as well</span> to <span class="font-medium">hide the data</span>: you will not see this branch's members, payments, staff or settings, and the branch will not see yours. Only the branch name and login email stay on your list.</li>
+                            <li><span class="font-medium">Tick box 3 instead of 2</span> to keep seeing the data with your login, but <span class="font-medium">ask for the branch email and password</span> whenever someone switches to or from this branch.</li>
+                        </ol>
+                        <p class="mt-2 text-slate-500">Hidden data (box 2) cannot be switched off later, so use it only for a branch that should run on its own. Boxes 2 and 3 work only with box 1.</p>
+                    </div>
+                    <div class="flex flex-col gap-3 sm:col-span-2 xl:col-span-3">
+                        <label class="flex items-start gap-2 text-sm text-slate-700">
+                            <input type="checkbox" name="separate_login" value="1" @checked(old('separate_login')) class="{{ $checkboxClass }} mt-0.5">
+                            <span><span class="font-medium">1. Create a separate login for this branch</span><span class="block text-slate-500">A new account with the email and password below. It can do everything at this branch and sees no other branch.</span></span>
+                        </label>
+                        <x-form.error name="separate_login" />
+                        <div data-show-if="separate_login" @class(['flex flex-col gap-3 pl-6', 'hidden' => ! old('separate_login')])>
+                            <label class="flex items-start gap-2 text-sm text-slate-700">
+                                <input type="checkbox" name="private_data" value="1" @checked(old('private_data')) class="{{ $checkboxClass }} mt-0.5">
+                                <span><span class="font-medium">2. Keep this branch's data hidden (private branch)</span><span class="block text-slate-500">The branch runs as a separate gym. Neither side can see the other's members, accounts, staff or settings. Plans, services and messaging are set up again inside the branch. Switching always asks for the login.</span></span>
+                            </label>
+                            <label class="flex items-start gap-2 text-sm text-slate-700">
+                                <input type="checkbox" name="login_on_switch" value="1" @checked(old('login_on_switch')) class="{{ $checkboxClass }} mt-0.5">
+                                <span><span class="font-medium">3. Ask for the branch login when switching</span><span class="block text-slate-500">Choosing this branch in the branch switcher signs you out and opens the login page with the branch email filled in. The branch login is signed out the same way when it switches back.</span></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div data-show-if="separate_login" @class(['grid grid-cols-1 gap-x-5 gap-y-4 sm:col-span-2 sm:grid-cols-2 xl:col-span-3 xl:grid-cols-3', 'hidden' => ! old('separate_login')])>
+                        <x-form.input name="login_name" label="Login Name" maxlength="255" hint="The person who will use it, e.g. the branch manager." />
+                        <x-form.input name="login_email" label="Login Email" type="email" maxlength="255" autocomplete="off" hint="Used to sign in. It cannot be an email that already has an account." />
+                        <x-form.input name="login_password" label="Login Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" hint="At least 8 characters." />
+                        <x-form.input name="login_password_confirmation" label="Confirm Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" />
+                    </div>
+                </x-form.section>
+            @endunless
         @elseif ($step === 2)
             <x-form.section title="Address & Location" description="Where members can find this fitness center." icon="building">
                 <x-form.input name="address_line1" label="Address line 1" :value="$value('address_line1')" placeholder="Room No. e.g. B-11, Building Name" maxlength="255" required />

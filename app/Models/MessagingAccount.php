@@ -31,14 +31,15 @@ class MessagingAccount extends Model
     /**
      * The gym's account with a provider, or an unsaved one.
      */
-    public static function for(?Gym $gym, string $provider): self
+    public static function for(?Gym $gym, string $provider, ?Branch $branch = null): self
     {
-        $account = self::query()->where('gym_id', $gym?->id)->where('provider', $provider)->first();
+        $account = self::query()->where('gym_id', $gym?->id)->where('provider', $provider)->where('branch_id', $branch?->id)->first();
         if ($account) {
             return $account;
         }
         $account = new self(['settings' => []]);
         $account->gym_id = $gym?->id;
+        $account->branch_id = $branch?->id;
         $account->provider = $provider;
         $account->credentials = [];
 
@@ -67,9 +68,30 @@ class MessagingAccount extends Model
         return $value === null ? null : '••••••••'.substr($value, -4);
     }
 
+    /**
+     * The branch whose own login set this account up; none for the gym's account.
+     *
+     * @return BelongsTo<Branch, $this>
+     */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
     /** @return BelongsTo<Gym, $this> */
     public function gym(): BelongsTo
     {
         return $this->belongsTo(Gym::class);
+    }
+
+    /**
+     * The account a message to someone at the branch goes out from: the branch's own when it has one set up,
+     * otherwise the gym's.
+     */
+    public static function sendingFor(int $gymId, string $provider, ?int $branchId): ?self
+    {
+        return self::query()->where('gym_id', $gymId)->where('provider', $provider)
+            ->where(fn ($query) => $query->whereNull('branch_id')->when($branchId !== null, fn ($query) => $query->orWhere('branch_id', $branchId)))
+            ->get()->sortByDesc(fn (self $account): bool => $account->branch_id !== null && $account->credentials)->first();
     }
 }

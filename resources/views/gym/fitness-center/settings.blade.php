@@ -111,6 +111,6 @@
             <p class="text-sm text-slate-500">These settings store your registered DLT and app details. OTP delivery requires your SMS vendor integration.</p>
         @endif
     @else
-        <p class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500">Add a fitness center before configuring settings. <a class="text-indigo-600" href="{{ route('gym.fitness-center.centers.create') }}">Add Fitness Center</a></p>
+        <p class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500">Add a fitness center before configuring settings. @if (app(\App\Support\BranchContext::class)->canAddBranches())<a class="text-indigo-600" href="{{ route('gym.fitness-center.centers.create') }}">Add Fitness Center</a>@endif</p>
     @endif
 </x-layouts.admin>

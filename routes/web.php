@@ -1,11 +1,16 @@
 <?php
 
+use App\Http\Controllers\Admin\BranchController as AdminBranchController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ExerciseController as AdminExerciseController;
 use App\Http\Controllers\Admin\FacebookAppController as AdminFacebookAppController;
 use App\Http\Controllers\Admin\FaqController as AdminFaqController;
 use App\Http\Controllers\Admin\GymController as AdminGymController;
+use App\Http\Controllers\Admin\PlatformPlanController as AdminPlatformPlanController;
+use App\Http\Controllers\Admin\PlatformSubscriptionController as AdminPlatformSubscriptionController;
+use App\Http\Controllers\Admin\StatisticsController as AdminStatisticsController;
 use App\Http\Controllers\Admin\TutorialVideoController as AdminTutorialVideoController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Device\BiometricPushController;
 use App\Http\Controllers\Gym\AccountExpenseController;
@@ -21,6 +26,7 @@ use App\Http\Controllers\Gym\AttendanceReportController;
 use App\Http\Controllers\Gym\BatchController;
 use App\Http\Controllers\Gym\BiometricDeviceController;
 use App\Http\Controllers\Gym\BranchController;
+use App\Http\Controllers\Gym\BranchLoginController;
 use App\Http\Controllers\Gym\CatalogController;
 use App\Http\Controllers\Gym\CenterAnnouncementController;
 use App\Http\Controllers\Gym\CenterFeedbackController;
@@ -90,6 +96,7 @@ use App\Http\Controllers\Gym\WhatsappApiController;
 use App\Http\Controllers\Gym\WhatsappGatewayController;
 use App\Http\Controllers\Gym\WhatsappSettingController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\Site\CheckInController as SiteCheckInController;
 use App\Http\Controllers\Site\EnquiryFormController;
 use App\Http\Controllers\Site\LandingController;
@@ -133,10 +140,28 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/home', HomeController::class)->name('home');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::delete('/impersonation', [ImpersonationController::class, 'destroy'])->name('impersonation.destroy');
 
     Route::prefix('admin')->name('admin.')->middleware('role:super_admin')->group(function () {
         Route::get('/', AdminDashboardController::class)->name('dashboard');
         Route::get('/gyms', [AdminGymController::class, 'index'])->name('gyms.index');
+        Route::get('/gyms/create', [AdminGymController::class, 'create'])->name('gyms.create');
+        Route::post('/gyms', [AdminGymController::class, 'store'])->name('gyms.store');
+        Route::get('/gyms/{gym}', [AdminGymController::class, 'show'])->name('gyms.show');
+        Route::get('/gyms/{gym}/edit', [AdminGymController::class, 'edit'])->name('gyms.edit');
+        Route::put('/gyms/{gym}', [AdminGymController::class, 'update'])->name('gyms.update');
+        Route::put('/gyms/{gym}/status', [AdminGymController::class, 'status'])->name('gyms.status');
+        Route::delete('/gyms/{gym}', [AdminGymController::class, 'destroy'])->name('gyms.destroy');
+        Route::post('/gyms/{gym}/impersonate', [ImpersonationController::class, 'store'])->name('gyms.impersonate');
+        Route::post('/gyms/{gym}/subscriptions', [AdminPlatformSubscriptionController::class, 'store'])->name('gyms.subscriptions.store');
+        Route::get('/branches', [AdminBranchController::class, 'index'])->name('branches.index');
+        Route::post('/branches/bulk', [AdminBranchController::class, 'bulk'])->name('branches.bulk');
+        Route::resource('platform-plans', AdminPlatformPlanController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/subscriptions', [AdminPlatformSubscriptionController::class, 'index'])->name('platform-subscriptions.index');
+        Route::delete('/subscriptions/{platformSubscription}', [AdminPlatformSubscriptionController::class, 'destroy'])->name('platform-subscriptions.destroy');
+        Route::get('/statistics', [AdminStatisticsController::class, 'index'])->name('statistics.index');
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::put('/users/{user}/password', [AdminUserController::class, 'password'])->middleware('throttle:20,1')->name('users.password');
         Route::resource('tutorials', AdminTutorialVideoController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('faqs', AdminFaqController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('/facebook-app', [AdminFacebookAppController::class, 'edit'])->name('facebook-app.edit');
@@ -199,6 +224,8 @@ Route::middleware('auth')->group(function () {
         Route::prefix('fitness-center')->name('fitness-center.')->group(function () {
             Route::post('/centers/bulk', [FitnessCenterController::class, 'bulk'])->name('centers.bulk');
             Route::resource('centers', FitnessCenterController::class)->except('destroy');
+            Route::post('/centers/{center}/login', [BranchLoginController::class, 'store'])->middleware('throttle:10,1')->name('centers.login.store');
+            Route::put('/centers/{center}/login', [BranchLoginController::class, 'update'])->middleware('throttle:10,1')->name('centers.login.update');
             Route::get('/settings/{page}', [FitnessCenterSettingController::class, 'edit'])->name('settings.edit');
             Route::put('/settings/{page}', [FitnessCenterSettingController::class, 'update'])->name('settings.update');
             Route::post('/email/test', [FitnessCenterSettingController::class, 'testEmail'])->middleware('throttle:5,1')->name('email.test');

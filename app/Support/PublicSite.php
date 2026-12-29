@@ -113,7 +113,7 @@ class PublicSite
      */
     public function packages(): array
     {
-        $plans = MembershipPlan::query()->where('gym_id', $this->branch->gym_id)->active()->where('show_in_app', true)
+        $plans = MembershipPlan::query()->where('gym_id', $this->branch->gym_id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $this->branch->id))->active()->where('show_in_app', true)
             ->orderBy('app_sequence')->orderBy('name')->get();
         [$personal, $general] = $plans->partition(fn (MembershipPlan $plan): bool => in_array(MembershipPlanOptions::PersonalTrainingCategory, $plan->categories ?? [], true));
 

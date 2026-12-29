@@ -71,7 +71,7 @@ class AttendanceReportController extends Controller
             'filter' => $report, 'members' => $query->paginate(25)->withQueryString(),
             'selectedBranch' => $branches->selected(),
             'leaderboard' => $request->routeIs('*.leaderboard'),
-            'plans' => $branches->gymOrFail()->membershipPlans()->orderBy('name')->get(),
+            'plans' => $branches->availableIn($branches->gymOrFail()->membershipPlans())->orderBy('name')->get(),
         ]);
     }
 

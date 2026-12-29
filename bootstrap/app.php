@@ -26,7 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['access_token', 'vendor_auth_api_key', 'smtp_password', 'auth_key', 'token', 'app_secret']);
+        $exceptions->dontFlash(['access_token', 'vendor_auth_api_key', 'smtp_password', 'auth_key', 'token', 'app_secret', 'login_password', 'login_password_confirmation', 'owner_password', 'owner_password_confirmation']);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

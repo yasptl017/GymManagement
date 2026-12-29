@@ -49,7 +49,7 @@ class ListClientsRequest extends FormRequest
             'member_status' => ['nullable', Rule::in(array_keys(ClientFilter::MEMBER_STATUSES))],
             'service' => ['nullable', Rule::in(array_keys(MembershipPlanOptions::categories()))],
             'client_type' => ['nullable', Rule::in(array_keys(ClientFilter::CLIENT_TYPES))],
-            'plan' => ['nullable', Rule::in($branchContext->gymOrFail()->membershipPlans()->pluck('id')->map(fn (int $id): string => (string) $id)->all())],
+            'plan' => ['nullable', Rule::in($branchContext->availableIn($branchContext->gymOrFail()->membershipPlans())->pluck('id')->map(fn (int $id): string => (string) $id)->all())],
             'age_band' => ['nullable', Rule::in(EnquiryOptions::keys('age_band'))],
             'level' => ['nullable', Rule::in(array_map('strval', array_keys(Demographics::LEVELS)))],
             'segment' => ['nullable', Rule::in(array_keys(ClientFilter::SEGMENTS))],

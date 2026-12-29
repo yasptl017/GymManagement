@@ -39,7 +39,7 @@ class StoreComboOfferRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:200'],
             'membership_plan_ids' => ['required', 'array', 'min:2'],
-            'membership_plan_ids.*' => ['integer', 'distinct', Rule::exists('membership_plans', 'id')->where('gym_id', $gymId)],
+            'membership_plan_ids.*' => ['integer', 'distinct', Rule::exists('membership_plans', 'id')->where('gym_id', $gymId)->where(fn ($query) => app(BranchContext::class)->availableIn($query))],
         ];
     }
 

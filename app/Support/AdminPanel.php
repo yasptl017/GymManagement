@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Gym;
+use App\Models\PlatformSubscription;
 
 /**
  * Per-panel configuration for the shared admin layout (sidebar, search and top bar).
@@ -36,25 +37,39 @@ class AdminPanel
     private static function superAdmin(): array
     {
         $onGyms = request()->routeIs('admin.gyms.index');
+        $expiring = PlatformSubscription::query()->withStatus('expiring')->with('gym:id,name')->orderBy('ends_on')->limit(5)->get();
 
         return [
             'subtitle' => 'Super Admin',
             'home' => route('admin.dashboard'),
             'branch_switcher' => false,
-            'search' => ['action' => route('admin.gyms.index'), 'placeholder' => 'Search gyms, owners, cities...'],
-            'notifications' => $pending = Gym::query()->where('status', 'pending')->latest()->limit(5)->get()
-                ->map(fn (Gym $gym): array => ['title' => $gym->name, 'body' => 'registered and awaits approval.', 'time' => $gym->created_at->diffForHumans(), 'url' => route('admin.gyms.index', ['status' => 'pending'])])->all(),
-            'unread' => count($pending),
+            'search' => ['action' => route('admin.gyms.index'), 'placeholder' => 'Search gyms, owners, branches, cities...'],
+            'notifications' => $expiring->map(fn (PlatformSubscription $subscription): array => [
+                'title' => $subscription->gym?->name ?? 'Gym',
+                'body' => "{$subscription->plan_name} plan ends on {$subscription->ends_on->format('d M Y')}.",
+                'time' => $subscription->daysLeft().' '.str('day')->plural($subscription->daysLeft()).' left',
+                'url' => route('admin.gyms.show', $subscription->gym_id),
+            ])->all(),
+            'unread' => $expiring->count(),
             'account_links' => [],
-            'notifications_link' => ['label' => 'View pending approvals', 'url' => route('admin.gyms.index', ['status' => 'pending'])],
+            'notifications_link' => ['label' => 'View expiring plans', 'url' => route('admin.platform-subscriptions.index', ['status' => 'expiring'])],
             'navigation' => [
                 ['label' => 'Dashboard', 'icon' => 'home', 'url' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard')],
-                ['label' => 'Gyms & Centers', 'icon' => 'building', 'children' => [
-                    ['label' => 'All Registrations', 'url' => route('admin.gyms.index'), 'active' => $onGyms && ! request()->filled('status')],
-                    ['label' => 'Active', 'url' => route('admin.gyms.index', ['status' => 'active']), 'active' => $onGyms && request('status') === 'active'],
-                    ['label' => 'Pending Approvals', 'url' => route('admin.gyms.index', ['status' => 'pending']), 'active' => $onGyms && request('status') === 'pending'],
-                    ['label' => 'Suspended', 'url' => route('admin.gyms.index', ['status' => 'suspended']), 'active' => $onGyms && request('status') === 'suspended'],
+                ['label' => 'Gyms & Branches', 'icon' => 'building', 'children' => [
+                    ['label' => 'All Gyms', 'url' => route('admin.gyms.index'), 'active' => $onGyms && ! request()->filled('status') && ! request()->filled('plan')],
+                    ['label' => 'Register Gym', 'url' => route('admin.gyms.create'), 'active' => request()->routeIs('admin.gyms.create')],
+                    ['label' => 'Active Gyms', 'url' => route('admin.gyms.index', ['status' => 'active']), 'active' => $onGyms && request('status') === 'active'],
+                    ['label' => 'Suspended Gyms', 'url' => route('admin.gyms.index', ['status' => 'suspended']), 'active' => $onGyms && request('status') === 'suspended'],
+                    ['label' => 'All Branches', 'url' => route('admin.branches.index'), 'active' => request()->routeIs('admin.branches.*')],
                 ]],
+                ['label' => 'Software Subscriptions', 'icon' => 'credit-card', 'children' => [
+                    ['label' => 'All Subscriptions', 'url' => route('admin.platform-subscriptions.index'), 'active' => request()->routeIs('admin.platform-subscriptions.*') && ! request()->filled('status')],
+                    ['label' => 'Expiring Soon', 'url' => route('admin.platform-subscriptions.index', ['status' => 'expiring']), 'active' => request()->routeIs('admin.platform-subscriptions.*') && request('status') === 'expiring'],
+                    ['label' => 'Expired', 'url' => route('admin.platform-subscriptions.index', ['status' => 'expired']), 'active' => request()->routeIs('admin.platform-subscriptions.*') && request('status') === 'expired'],
+                    ['label' => 'Software Plans', 'url' => route('admin.platform-plans.index'), 'active' => request()->routeIs('admin.platform-plans.*')],
+                ]],
+                ['label' => 'Statistics', 'icon' => 'chart', 'url' => route('admin.statistics.index'), 'active' => request()->routeIs('admin.statistics.*')],
+                ['label' => 'Users & Logins', 'icon' => 'users', 'url' => route('admin.users.index'), 'active' => request()->routeIs('admin.users.*')],
                 ['label' => 'Tutorial & Help Videos', 'icon' => 'document', 'children' => [
                     ['label' => 'Tutorial Videos', 'url' => route('admin.tutorials.index'), 'active' => request()->routeIs('admin.tutorials.*')],
                     ['label' => "FAQ's", 'url' => route('admin.faqs.index'), 'active' => request()->routeIs('admin.faqs.*')],

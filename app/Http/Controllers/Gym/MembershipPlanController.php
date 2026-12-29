@@ -30,7 +30,7 @@ class MembershipPlanController extends Controller
         [$filters, $plans] = $this->filtered($request, $branchContext);
 
         return view('gym.membership-plans.index', [
-            'plans' => $plans->with(['trainers:id,name', 'creator:id,name'])->paginate(25)->withQueryString(),
+            'plans' => $plans->with(['trainers:id,name', 'creator:id,name', 'branch:id,name'])->paginate(25)->withQueryString(),
             'filters' => $filters,
             'gymName' => $branchContext->gymOrFail()->name,
         ]);
@@ -48,9 +48,9 @@ class MembershipPlanController extends Controller
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Plan Name', 'Plan Code', 'Fitness center', 'Services', 'Status', 'Tenure', 'Price', 'Discount Price', 'Created by']);
 
-            foreach ($plans->with('creator:id,name')->lazy(200) as $plan) {
+            foreach ($plans->with(['creator:id,name', 'branch:id,name'])->lazy(200) as $plan) {
                 fputcsv($output, array_map(Csv::safeCell(...), [
-                    $plan->name, $plan->code, $gymName, implode(', ', $plan->category_labels),
+                    $plan->name, $plan->code, $plan->branch?->name ?? $gymName, implode(', ', $plan->category_labels),
                     $plan->deactivated_at ? 'Deactivated' : 'Active', $plan->tenure_label,
                     $plan->price, $plan->discounted_price ?? '', $plan->creator?->name ?? '',
                 ]));
@@ -88,10 +88,12 @@ class MembershipPlanController extends Controller
      */
     public function store(StoreMembershipPlanRequest $request, BranchContext $branchContext): RedirectResponse
     {
+        $branchId = $branchContext->branchIdFor($request);
         $imagePath = $request->file('image')?->store('membership-plans', 'public');
 
-        $plan = DB::transaction(function () use ($request, $branchContext, $imagePath): MembershipPlan {
+        $plan = DB::transaction(function () use ($request, $branchContext, $imagePath, $branchId): MembershipPlan {
             $plan = $branchContext->gymOrFail()->membershipPlans()->make($request->planAttributes());
+            $plan->branch_id = $branchId;
             $plan->created_by = $request->user()->id;
             $plan->image_path = $imagePath ?: null;
             $plan->save();
@@ -133,11 +135,13 @@ class MembershipPlanController extends Controller
     public function update(StoreMembershipPlanRequest $request, MembershipPlan $membershipPlan, BranchContext $branchContext): RedirectResponse
     {
         $plan = $this->find($membershipPlan, $branchContext);
+        $branchId = $branchContext->branchIdFor($request, $plan);
         $imagePath = $request->file('image')?->store('membership-plans', 'public');
         $oldImage = $imagePath ? $plan->image_path : null;
 
-        DB::transaction(function () use ($request, $plan, $imagePath): void {
+        DB::transaction(function () use ($request, $plan, $imagePath, $branchId): void {
             $plan->fill($request->planAttributes());
+            $plan->branch_id = $branchId;
 
             if ($imagePath) {
                 $plan->image_path = $imagePath;
@@ -167,7 +171,7 @@ class MembershipPlanController extends Controller
             'ids.*' => ['integer'],
         ], ['ids.required' => 'Select at least one membership plan first.']);
 
-        $plans = $gym->membershipPlans()->whereKey($validated['ids']);
+        $plans = $branchContext->editableIn($gym->membershipPlans())->whereKey($validated['ids']);
 
         if ($validated['action'] === 'delete') {
             $sold = (clone $plans)->has('subscriptions')->count();
@@ -197,7 +201,7 @@ class MembershipPlanController extends Controller
         $search = trim($filters['search'] ?? '');
         $planId = MembershipPlan::idFromCode($search);
 
-        $plans = $branchContext->gymOrFail()->membershipPlans()
+        $plans = $branchContext->availableIn($branchContext->gymOrFail()->membershipPlans())
             ->when(($filters['view'] ?? null) === 'deactivated', fn (Builder $query) => $query->whereNotNull('deactivated_at'), fn (Builder $query) => $query->whereNull('deactivated_at'))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('name', 'like', "%{$search}%")
@@ -211,7 +215,7 @@ class MembershipPlanController extends Controller
 
     private function find(MembershipPlan $plan, BranchContext $branchContext): MembershipPlan
     {
-        abort_unless($plan->gym_id === $branchContext->gymOrFail()->id, 404);
+        $branchContext->ensureEditable($plan);
 
         return $plan;
     }

@@ -2,9 +2,12 @@
 
 namespace App\Support;
 
+use App\Enums\UserRole;
 use App\Models\Enquiry;
 use App\Models\EnquiryFollowUp;
+use App\Models\Gym;
 use App\Models\MessageLog;
+use App\Models\PlatformSubscription;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -25,7 +28,7 @@ class GymAlerts
     /** @var array<string, string> */
     public const array TYPES = [
         'expiring' => 'Membership Expiry', 'birthday' => 'Birthday', 'enquiry' => 'New Enquiry',
-        'follow_up' => 'Follow Up', 'message' => 'Message Status',
+        'follow_up' => 'Follow Up', 'message' => 'Message Status', 'platform' => 'Software Plan',
     ];
 
     /**
@@ -60,9 +63,31 @@ class GymAlerts
                 'Messages failed', "{$count} SMS or WhatsApp ".str('message')->plural($count).' could not be sent today.',
                 Carbon::parse(MessageLog::query()->where('gym_id', $gym->id)->where('status', 'FAILED')->whereDate('created_at', today())->max('updated_at') ?? today()),
                 route('gym.whatsapp-gateway.history'), 'View Message Status'),
+            $user->hasRole(UserRole::GymOwner) ? self::platformAlert($gym) : null,
         ])));
 
         return collect($alerts)->map(fn (array $alert): array => [...$alert, 'at' => Carbon::parse($alert['at'])])->sortByDesc('at')->values();
+    }
+
+    /**
+     * A reminder to the owner when the gym's software plan ends within the warning days or has ended.
+     *
+     * @return array{type: string, title: string, body: string, at: string, url: string, action: string}|null
+     */
+    private static function platformAlert(Gym $gym): ?array
+    {
+        $latest = $gym->latestPlatformSubscription()->first();
+
+        if ($latest === null || $latest->ends_on->gt(today()->addDays(PlatformSubscription::EXPIRING_DAYS))) {
+            return null;
+        }
+
+        $ended = $latest->ends_on->isBefore(today());
+        $body = $ended
+            ? "Your {$latest->plan_name} plan ended on {$latest->ends_on->format('d M Y')}. Please renew to keep using the software."
+            : "Your {$latest->plan_name} plan ends on {$latest->ends_on->format('d M Y')}. Please renew in time.";
+
+        return self::alert('platform', 1, $ended ? 'Software plan expired' : 'Software plan expiring', $body, today(), route('gym.dashboard'), 'Contact Support');
     }
 
     /**

@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\UserRole;
 use App\Jobs\SendLoggedMessage;
+use App\Models\Branch;
 use App\Models\Enquiry;
 use App\Models\Gym;
 use App\Models\MessageLog;
@@ -103,9 +105,9 @@ class MessageCenter
     /**
      * Whether the gym has saved its MSG91 key, so SMS can be sent.
      */
-    public static function smsConfigured(Gym $gym): bool
+    public static function smsConfigured(Gym $gym, ?Branch $branch = null): bool
     {
-        $account = MessagingAccount::for($gym, 'msg91');
+        $account = MessagingAccount::for($gym, 'msg91', $branch ?? self::senderBranch());
 
         return $account->exists && $account->credential('auth_key') !== null;
     }
@@ -113,11 +115,37 @@ class MessageCenter
     /**
      * Whether the gym has linked a WhatsApp number (UltraMsg) to send from.
      */
-    public static function whatsappConnected(Gym $gym): bool
+    public static function whatsappConnected(Gym $gym, ?Branch $branch = null): bool
     {
-        $account = MessagingAccount::for($gym, 'ultramsg');
+        $account = MessagingAccount::for($gym, 'ultramsg', $branch ?? self::senderBranch());
 
         return $account->exists && $account->credential('token') !== null && filled($account->setting('instance_id'));
+    }
+
+    /**
+     * The branch whose own login is signed in, which sends from and sees only that branch's messaging.
+     */
+    public static function senderBranch(): ?Branch
+    {
+        return app(BranchContext::class)->loginBranch();
+    }
+
+    /**
+     * Limit message logs to those the signed-in user may see: all of the gym's for the owner, only their
+     * branches' for anyone else.
+     *
+     * @param  Builder<MessageLog>  $query
+     * @return Builder<MessageLog>
+     */
+    public static function visibleLogs(Builder $query): Builder
+    {
+        $context = app(BranchContext::class);
+
+        if ($context->gym() === null || request()->user()?->hasRole(UserRole::GymOwner)) {
+            return $query;
+        }
+
+        return $query->whereIn('branch_id', $context->branches()->pluck('id'));
     }
 
     /**
@@ -150,7 +178,7 @@ class MessageCenter
         $batch = (string) Str::uuid();
         $provider = $channel === 'sms' ? 'msg91' : 'ultramsg';
         $logs = DB::transaction(fn (): Collection => $recipients->map(fn (array $person): MessageLog => $gym->messageLogs()->create([
-            'branch_id' => $person['branch_id'], 'enquiry_id' => $person['enquiry_id'], 'created_by' => $sender->id,
+            'branch_id' => $person['branch_id'] ?? self::senderBranch()?->id, 'enquiry_id' => $person['enquiry_id'], 'created_by' => $sender->id,
             'channel' => $channel, 'provider' => $provider, 'source' => $source, 'batch' => $batch,
             'recipient' => $person['phone'], 'recipient_name' => $person['name'], 'body' => $personal($person),
             'payload' => $perRecipient ? array_replace_recursive($payload, $perRecipient($person)) : $payload,
@@ -196,7 +224,7 @@ class MessageCenter
      */
     public static function requeueFailed(Gym $gym, string $channel, string $scope, array $ids): int
     {
-        $query = MessageLog::query()->where('gym_id', $gym->id)->where('channel', $channel)->where('status', 'FAILED');
+        $query = self::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', $channel)->where('status', 'FAILED'));
         match ($scope) {
             'selected' => $query->whereKey($ids),
             'today' => $query->whereDate('created_at', today()),
@@ -251,7 +279,7 @@ class MessageCenter
     public static function stats(Gym $gym, string $channel, int $days): array
     {
         $count = function (string $from) use ($gym, $channel): array {
-            $rows = $gym->messageLogs()->where('channel', $channel)->where('created_at', '>=', $from)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+            $rows = self::visibleLogs($gym->messageLogs()->getQuery())->where('channel', $channel)->where('created_at', '>=', $from)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
             return ['total' => (int) $rows->sum(), 'success' => (int) ($rows['SENT'] ?? 0), 'failed' => (int) ($rows['FAILED'] ?? 0)];
         };
@@ -267,7 +295,7 @@ class MessageCenter
      */
     public static function history(Gym $gym, string $channel, array $filters): Builder
     {
-        return MessageLog::query()->where('gym_id', $gym->id)->where('channel', $channel)
+        return self::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', $channel))
             ->when($filters['batches'] ?? null, fn (Builder $query, string $kind): Builder => $kind === 'bulk' ? $query->where('source', 'BULK') : $query->where('source', '!=', 'BULK'))
             ->when($filters['batch'] ?? null, fn (Builder $query, string $batch): Builder => $query->where('batch', $batch))
             ->when($filters['source'] ?? null, fn (Builder $query, string $source): Builder => $query->where('source', $source))

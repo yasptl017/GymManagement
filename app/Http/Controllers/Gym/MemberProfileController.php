@@ -76,7 +76,7 @@ class MemberProfileController extends Controller
             'assignedPlans' => CatalogItem::query()->whereKey($planIds)->get()->keyBy('id'),
             'workoutPlans' => $this->plans('workout-plans', $context),
             'dietPlans' => $this->plans('diet-plans', $context),
-            'comboOffers' => ComboOffer::query()->where('gym_id', $gym->id)->whereNull('deactivated_at')->with('membershipPlans')->orderBy('name')->get(),
+            'comboOffers' => ComboOffer::query()->where('gym_id', $gym->id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $member->branch_id))->whereNull('deactivated_at')->with('membershipPlans')->orderBy('name')->get(),
             'devices' => BiometricDevice::query()->where('branch_id', $member->branch_id)->get(),
             'trainers' => $context->trainers(),
             'whatsappConnected' => MessageCenter::whatsappConnected($context->gymOrFail()),

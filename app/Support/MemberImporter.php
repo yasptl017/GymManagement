@@ -59,7 +59,7 @@ class MemberImporter
     public static function import($handle, array $header, Branch $branch, User $by): array
     {
         $batch = (string) Str::uuid();
-        $plans = MembershipPlan::query()->where('gym_id', $branch->gym_id)->get()->keyBy('code');
+        $plans = MembershipPlan::query()->where('gym_id', $branch->gym_id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))->get()->keyBy('code');
         $existing = Enquiry::query()->where('branch_id', $branch->id)->whereNotNull('mobile')->pluck('mobile')->flip();
         $result = ['imported' => 0, 'subscriptions' => 0, 'rejected' => 0, 'batch' => $batch];
         $line = 1;

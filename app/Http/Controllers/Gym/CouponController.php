@@ -28,12 +28,11 @@ class CouponController extends Controller
         ]);
         $search = trim($filters['search'] ?? '');
 
-        $coupons = $branchContext->gymOrFail()
-            ->coupons()
+        $coupons = $branchContext->availableIn($branchContext->gymOrFail()->coupons())
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%")))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $status === 'active' ? $query->whereNull('deactivated_at') : $query->whereNotNull('deactivated_at'))
-            ->with('membershipPlan:id,name')
+            ->with(['membershipPlan:id,name', 'branch:id,name'])
             ->latest()
             ->latest('id')
             ->paginate(25)
@@ -60,6 +59,7 @@ class CouponController extends Controller
     public function store(StoreCouponRequest $request, BranchContext $branchContext): RedirectResponse
     {
         $coupon = $branchContext->gymOrFail()->coupons()->make($request->couponAttributes());
+        $coupon->branch_id = $branchContext->branchIdFor($request);
         $coupon->created_by = $request->user()->id;
         $coupon->save();
 
@@ -94,7 +94,9 @@ class CouponController extends Controller
     public function update(StoreCouponRequest $request, Coupon $coupon, BranchContext $branchContext): RedirectResponse
     {
         $coupon = $this->find($coupon, $branchContext);
-        $coupon->update($request->couponAttributes());
+        $coupon->fill($request->couponAttributes());
+        $coupon->branch_id = $branchContext->branchIdFor($request, $coupon);
+        $coupon->save();
 
         return redirect()->route('gym.coupons.index')->with('status', "Coupon {$coupon->code} updated.");
     }
@@ -110,7 +112,7 @@ class CouponController extends Controller
             'ids.*' => ['integer'],
         ], ['ids.required' => 'Select at least one coupon first.']);
 
-        $coupons = $branchContext->gymOrFail()->coupons()->whereKey($validated['ids']);
+        $coupons = $branchContext->editableIn($branchContext->gymOrFail()->coupons())->whereKey($validated['ids']);
         $count = $validated['action'] === 'activate'
             ? $coupons->whereNotNull('deactivated_at')->update(['deactivated_at' => null])
             : $coupons->whereNull('deactivated_at')->update(['deactivated_at' => now()]);
@@ -123,12 +125,12 @@ class CouponController extends Controller
      */
     private function plans(BranchContext $branchContext): Collection
     {
-        return $branchContext->gymOrFail()->membershipPlans()->active()->orderBy('app_sequence')->orderBy('name')->pluck('name', 'id');
+        return $branchContext->availableIn($branchContext->gymOrFail()->membershipPlans())->active()->orderBy('app_sequence')->orderBy('name')->pluck('name', 'id');
     }
 
     private function find(Coupon $coupon, BranchContext $branchContext): Coupon
     {
-        abort_unless($coupon->gym_id === $branchContext->gymOrFail()->id, 404);
+        $branchContext->ensureEditable($coupon);
 
         return $coupon;
     }

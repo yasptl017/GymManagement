@@ -43,13 +43,23 @@ class AutomaticMessages
         $now = Carbon::instance($now ?? now())->setTimezone(self::TIMEZONE);
         $queued = ['sms' => 0, 'whatsapp' => 0];
 
-        $accounts = MessagingAccount::query()->whereIn('provider', ['msg91', 'ultramsg'])->whereNotNull('gym_id')->with('gym')->get();
+        $accounts = MessagingAccount::query()->whereIn('provider', ['msg91', 'ultramsg'])->whereNotNull('gym_id')->with(['gym', 'branch'])->get();
+        $isReady = fn (MessagingAccount $account): bool => $account->gym !== null && ($account->provider === 'msg91'
+            ? MessageCenter::smsConfigured($account->gym, $account->branch)
+            : MessageCenter::whatsappConnected($account->gym, $account->branch));
+        $ownAccountBranches = $accounts->filter(fn (MessagingAccount $account): bool => $account->branch_id !== null && $isReady($account))
+            ->groupBy(fn (MessagingAccount $account): string => $account->gym_id.':'.$account->provider)
+            ->map(fn (Collection $branchAccounts) => $branchAccounts->pluck('branch_id')->all());
         foreach ($accounts as $account) {
             $channel = $account->provider === 'msg91' ? 'sms' : 'whatsapp';
             $gym = $account->gym;
-            if ($gym === null || ! ($channel === 'sms' ? MessageCenter::smsConfigured($gym) : MessageCenter::whatsappConnected($gym))) {
+            if (! $isReady($account)) {
                 continue;
             }
+            $branchesElsewhere = $ownAccountBranches[$account->gym_id.':'.$account->provider] ?? [];
+            $isForAccount = fn (array $message): bool => $account->branch_id !== null
+                ? $message['client']->branch_id === $account->branch_id
+                : ! in_array($message['client']->branch_id, $branchesElsewhere, true);
 
             $settings = MessagingOptions::withDefaults($account->settings ?? [], $channel === 'whatsapp');
             foreach ($settings['automations'] as $automation) {
@@ -57,7 +67,7 @@ class AutomaticMessages
                 if (blank($template) || ! self::isDue($automation, $now)) {
                     continue;
                 }
-                $queued[$channel] += self::send($gym, $channel, $automation, $template, self::messages($automation, $gym, $now));
+                $queued[$channel] += self::send($gym, $channel, $automation, $template, self::messages($automation, $gym, $now)->filter($isForAccount)->values());
             }
         }
 
@@ -134,7 +144,7 @@ class AutomaticMessages
      */
     public static function remind(Gym $gym, string $automation, Collection $subscriptions): int
     {
-        $account = MessagingAccount::for($gym, 'ultramsg');
+        $account = MessagingAccount::for($gym, 'ultramsg', MessageCenter::senderBranch());
         $template = MessagingOptions::withDefaults($account->settings ?? [], true)['templates'][$automation] ?? null;
         if (blank($template)) {
             return 0;

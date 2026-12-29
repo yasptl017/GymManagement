@@ -139,6 +139,16 @@ class MembershipPlan extends Model
     }
 
     /**
+     * The branch this is kept for; none when every branch of the gym can use it.
+     *
+     * @return BelongsTo<Branch, $this>
+     */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /**
      * @return BelongsTo<Gym, $this>
      */
     public function gym(): BelongsTo

@@ -155,7 +155,7 @@ class StaffController extends Controller
                     'street1', 'street2', 'city', 'state', 'country', 'pincode',
                 ]),
                 'email' => $staff->email,
-                'date_of_birth' => $profile->date_of_birth->toDateString(),
+                'date_of_birth' => $profile->date_of_birth?->toDateString(),
                 'basic_pay' => (float) $profile->basic_pay > 0 ? $profile->basic_pay : null,
                 'late_penalty' => (float) $profile->late_penalty > 0 ? $profile->late_penalty : null,
                 'branch_ids' => $profile->branches->modelKeys(),

@@ -57,7 +57,7 @@
                         @foreach ($comboOffers as $comboOffer)
                             <tr class="hover:bg-slate-50">
                                 <td class="px-4 py-3"><label class="sr-only" for="select-{{ $comboOffer->id }}">Select {{ $comboOffer->name }}</label><input id="select-{{ $comboOffer->id }}" type="checkbox" name="ids[]" value="{{ $comboOffer->id }}" form="bulk-form" data-select-row class="size-4 rounded border-slate-300 accent-indigo-600"></td>
-                                <td class="px-4 py-3 font-medium text-slate-900">{{ $comboOffer->name }}</td>
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ $comboOffer->name }}<p class="text-xs font-normal text-slate-500">{{ $comboOffer->branch?->name ?? 'All branches' }}</p></td>
                                 <td class="px-4 py-3">
                                     <ul class="flex flex-col gap-0.5 text-slate-600">
                                         @foreach ($comboOffer->membershipPlans as $plan)

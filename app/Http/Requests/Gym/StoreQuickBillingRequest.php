@@ -63,7 +63,7 @@ class StoreQuickBillingRequest extends StoreQuickMemberRequest
             'member_code' => ['exclude_unless:client_type,existing', 'required', 'string', 'max:32'],
             ...$memberRules,
 
-            'membership_plan_id' => ['required', 'integer', Rule::exists('membership_plans', 'id')->where('gym_id', $gymId)->whereNull('deactivated_at')],
+            'membership_plan_id' => ['required', 'integer', Rule::exists('membership_plans', 'id')->where('gym_id', $gymId)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $this->billingBranchId()))->whereNull('deactivated_at')],
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'selling_price' => ['nullable', ...$money],

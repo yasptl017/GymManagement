@@ -23,10 +23,9 @@ class ComboOfferController extends Controller
     {
         $search = trim($request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? '');
 
-        $comboOffers = $branchContext->gymOrFail()
-            ->comboOffers()
+        $comboOffers = $branchContext->availableIn($branchContext->gymOrFail()->comboOffers())
             ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
-            ->with(['membershipPlans', 'creator:id,name'])
+            ->with(['membershipPlans', 'creator:id,name', 'branch:id,name'])
             ->latest()
             ->latest('id')
             ->paginate(25)
@@ -44,7 +43,7 @@ class ComboOfferController extends Controller
 
         return view('gym.combo-offers.create', [
             'gym' => $gym,
-            'plans' => $gym->membershipPlans()->active()->with('creator:id,name')->orderBy('app_sequence')->orderBy('name')->get(),
+            'plans' => $branchContext->availableIn($gym->membershipPlans())->active()->with('creator:id,name')->orderBy('app_sequence')->orderBy('name')->get(),
         ]);
     }
 
@@ -53,8 +52,10 @@ class ComboOfferController extends Controller
      */
     public function store(StoreComboOfferRequest $request, BranchContext $branchContext): RedirectResponse
     {
-        $comboOffer = DB::transaction(function () use ($request, $branchContext): ComboOffer {
+        $branchId = $branchContext->branchIdFor($request);
+        $comboOffer = DB::transaction(function () use ($request, $branchContext, $branchId): ComboOffer {
             $comboOffer = $branchContext->gymOrFail()->comboOffers()->make(['name' => $request->validated('name')]);
+            $comboOffer->branch_id = $branchId;
             $comboOffer->created_by = $request->user()->id;
             $comboOffer->save();
 
@@ -77,7 +78,7 @@ class ComboOfferController extends Controller
             'ids.*' => ['integer'],
         ], ['ids.required' => 'Select at least one combo offer first.']);
 
-        $comboOffers = $branchContext->gymOrFail()->comboOffers()->whereKey($validated['ids']);
+        $comboOffers = $branchContext->editableIn($branchContext->gymOrFail()->comboOffers())->whereKey($validated['ids']);
 
         $count = match ($validated['action']) {
             'activate' => $comboOffers->whereNotNull('deactivated_at')->update(['deactivated_at' => null]),

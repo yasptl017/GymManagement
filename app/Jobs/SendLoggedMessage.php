@@ -27,7 +27,7 @@ class SendLoggedMessage implements ShouldQueue
         if ($log->status !== 'QUEUED') {
             return;
         }
-        $account = MessagingAccount::query()->where('gym_id', $log->gym_id)->where('provider', $log->provider)->first();
+        $account = MessagingAccount::sendingFor($log->gym_id, $log->provider, $log->branch_id);
         if (! $account || ! $account->credentials) {
             $log->update(['status' => 'FAILED', 'error' => 'The '.($log->channel === 'sms' ? 'SMS' : 'WhatsApp').' account is not set up.']);
 
