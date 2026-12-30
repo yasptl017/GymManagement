@@ -49,11 +49,11 @@ test('the super admin saves the WhatsApp server only after it accepts the admin 
     $admin = User::factory()->superAdmin()->create();
     Http::fake(['wa.example.test/admin/users' => Http::sequence()->push(['code' => 401, 'error' => 'unauthorized', 'success' => false], 401)->push(['code' => 200, 'data' => [], 'success' => true])]);
 
-    $this->actingAs($admin)->put(route('admin.whatsapp-server.update'), ['base_url' => 'https://wa.example.test/', 'admin_token' => 'wrong-token'])
+    $this->actingAs($admin)->put(route('admin.whatsapp-server.update'), ['mode' => 'server', 'base_url' => 'https://wa.example.test/', 'admin_token' => 'wrong-token'])
         ->assertSessionHasErrors('admin_token')->assertSessionMissing('_old_input.admin_token');
     expect(MessagingAccount::query()->where('provider', WhatsappServer::PROVIDER)->exists())->toBeFalse();
 
-    $this->put(route('admin.whatsapp-server.update'), ['base_url' => 'https://wa.example.test/', 'admin_token' => 'admin-secret-1'])
+    $this->put(route('admin.whatsapp-server.update'), ['mode' => 'server', 'base_url' => 'https://wa.example.test/', 'admin_token' => 'admin-secret-1'])
         ->assertSessionHasNoErrors()->assertRedirect(route('admin.whatsapp-server.edit'));
 
     $server = MessagingAccount::for(null, WhatsappServer::PROVIDER);

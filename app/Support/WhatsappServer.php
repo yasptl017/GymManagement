@@ -9,9 +9,10 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The platform's own WhatsApp gateway server (wuzapi, free and open source) running on a VPS, which keeps the
- * phones gyms link by QR code connected. The super admin saves its address and admin token; each linked phone is
- * a gateway user with its own token.
+ * How the gyms' own linked phones send free WhatsApp, as the super admin chose: from this web hosting (a Node.js
+ * worker run by cron, see WhatsappHostingWorker, phones linked by pairing code) or through the platform's own
+ * WhatsApp gateway server (wuzapi on a VPS, phones linked by QR code). An instance talks to that server; the
+ * super admin saves its address and admin token, and each linked phone is a gateway user with its own token.
  *
  * @see https://github.com/asternic/wuzapi
  */
@@ -19,16 +20,46 @@ class WhatsappServer
 {
     public const string PROVIDER = 'whatsapp-server';
 
+    /** Phones are linked by pairing code and messages go out from the cron worker on this hosting. */
+    public const string MODE_HOSTING = 'hosting';
+
+    /** Phones are linked by QR code to a wuzapi server on a VPS. */
+    public const string MODE_SERVER = 'server';
+
     public function __construct(private MessagingAccount $server) {}
 
     /**
-     * The saved server, or null while the super admin has not set one up.
+     * The sending mode the super admin chose, or null while free WhatsApp is not set up.
+     */
+    public static function mode(): ?string
+    {
+        $settings = MessagingAccount::for(null, self::PROVIDER);
+        if (! $settings->exists) {
+            return null;
+        }
+
+        return $settings->setting('mode') ?? (filled($settings->setting('base_url')) ? self::MODE_SERVER : null);
+    }
+
+    /**
+     * Whether gyms can link their own phones to send free WhatsApp.
+     */
+    public static function available(): bool
+    {
+        return self::mode() === self::MODE_HOSTING || self::configured() !== null;
+    }
+
+    /**
+     * The saved gateway server, or null while the super admin has not set one up (or sends from this hosting).
      */
     public static function configured(): ?self
     {
         $server = MessagingAccount::for(null, self::PROVIDER);
+        if (self::mode() !== self::MODE_SERVER) {
+            return null;
+        }
 
-        return $server->exists && filled($server->setting('base_url')) && $server->credential('admin_token') !== null ? new self($server) : null;
+        return filled($server->setting('base_url')) && $server->credential('admin_token') !== null ? new self($server) : null;
     }
 
     /**

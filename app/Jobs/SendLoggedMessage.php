@@ -66,11 +66,16 @@ class SendLoggedMessage implements ShouldQueue
     }
 
     /**
-     * Send from the least used linked phone that still has room today, moving on to the next phone when one is
-     * offline. When every connected phone has reached its daily limit the message waits for tomorrow.
+     * Send through the gateway server from the least used linked phone that still has room today, moving on to the
+     * next phone when one is offline. When every connected phone has reached its daily limit the message waits for
+     * tomorrow. On this hosting the message is left queued for the cron worker instead.
      */
     private function sendFromOwnPhones(MessageLog $log, MessagingAccount $account): void
     {
+        if (WhatsappServer::mode() === WhatsappServer::MODE_HOSTING) {
+            // The WhatsApp worker on this hosting picks the message up on its next run (see WhatsappHostingWorker).
+            return;
+        }
         $server = WhatsappServer::configured();
         if ($server === null) {
             $log->update(['status' => 'FAILED', 'error' => 'The free WhatsApp server is not set up yet.']);

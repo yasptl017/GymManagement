@@ -68,7 +68,7 @@ class WhatsappGatewayController extends Controller
 
         return view('gym.whatsapp-gateway.manager', [
             'account' => $account, 'configured' => $this->configured($account), 'state' => $state,
-            'ownPhones' => $account->exists ? $account->devices()->where('is_active', true)->count() : 0, 'freeAvailable' => WhatsappServer::configured() !== null,
+            'ownPhones' => $account->exists ? $account->devices()->where('is_active', true)->count() : 0, 'freeAvailable' => WhatsappServer::available(),
         ]);
     }
 
@@ -131,7 +131,11 @@ class WhatsappGatewayController extends Controller
         SendLoggedMessage::dispatchSync($log);
         $log->refresh();
 
-        return $log->status === 'SENT' ? back()->with('status', 'Test message sent to '.$log->recipient.'.') : back()->withErrors(['mobile' => 'The test message failed: '.$log->error]);
+        return match ($log->status) {
+            'SENT' => back()->with('status', 'Test message sent to '.$log->recipient.'.'),
+            'QUEUED' => back()->with('status', 'Test message to '.$log->recipient.' is queued and goes out from your phone within a few minutes. See Messages History.'),
+            default => back()->withErrors(['mobile' => 'The test message failed: '.$log->error]),
+        };
     }
 
     public function settings(BranchContext $context): View

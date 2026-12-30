@@ -812,3 +812,22 @@ document.querySelectorAll('img[data-refresh-image]').forEach((image) => {
         image.src = url.toString();
     }, Number(image.dataset.refreshImage) * 1000);
 });
+
+// data-auto-reload="<seconds>": reload the page every few seconds (e.g. while a WhatsApp pairing code is on its way),
+// but never while someone is typing in a form on it.
+document.querySelectorAll('[data-auto-reload]').forEach((element) => {
+    const seconds = Number(element.dataset.autoReload) * 1000;
+    const reloadWhenIdle = () => {
+        const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+
+        if (isTyping) {
+            setTimeout(reloadWhenIdle, seconds);
+
+            return;
+        }
+
+        window.location.reload();
+    };
+
+    setTimeout(reloadWhenIdle, seconds);
+});

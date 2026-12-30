@@ -460,6 +460,7 @@ Route::middleware('auth')->group(function () {
                 Route::post('/', [WhatsappDeviceController::class, 'store'])->name('store');
                 Route::put('/{whatsappDevice}', [WhatsappDeviceController::class, 'update'])->name('update');
                 Route::get('/{whatsappDevice}/qr', [WhatsappDeviceController::class, 'qr'])->name('qr');
+                Route::post('/{whatsappDevice}/pair', [WhatsappDeviceController::class, 'pair'])->name('pair');
                 Route::post('/{whatsappDevice}/logout', [WhatsappDeviceController::class, 'logout'])->name('logout');
                 Route::delete('/{whatsappDevice}', [WhatsappDeviceController::class, 'destroy'])->name('destroy');
             });

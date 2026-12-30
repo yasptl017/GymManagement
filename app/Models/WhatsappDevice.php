@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\AutomaticMessages;
+use App\Support\WhatsappHostingWorker;
+use App\Support\WhatsappServer;
 use Database\Factories\WhatsappDeviceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -13,8 +15,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A phone linked by QR code to the platform's own WhatsApp gateway server (free, no per-message charges). A gym
- * can link several: each sends up to its daily limit, then messages switch to the next phone.
+ * A gym's own phone that sends free WhatsApp (no per-message charges), linked by pairing code on this hosting or
+ * by QR code to the platform's gateway server. A gym can link several: each sends up to its daily limit, then
+ * messages switch to the next phone.
  */
 #[Fillable(['name', 'daily_limit', 'is_active'])]
 #[Hidden(['token'])]
@@ -35,7 +38,10 @@ class WhatsappDevice extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['token' => 'encrypted', 'is_active' => 'boolean', 'daily_limit' => 'integer', 'sent_today' => 'integer', 'sent_on' => 'date', 'last_checked_at' => 'datetime'];
+        return [
+            'token' => 'encrypted', 'is_active' => 'boolean', 'daily_limit' => 'integer', 'sent_today' => 'integer', 'sent_on' => 'date', 'last_checked_at' => 'datetime',
+            'pairing_requested_at' => 'datetime', 'pairing_code_at' => 'datetime',
+        ];
     }
 
     /** @return BelongsTo<MessagingAccount, $this> */
@@ -96,6 +102,39 @@ class WhatsappDevice extends Model
 
     public function statusLabel(): string
     {
-        return self::STATUSES[$this->status] ?? $this->status;
+        return match (true) {
+            $this->pending_action === 'remove' => 'Removing...',
+            $this->pending_action === 'logout' => 'Logging out...',
+            $this->isWaitingForCode() => 'Getting pairing code...',
+            $this->pairingCodeValid() !== null => 'Enter the pairing code',
+            $this->status === 'pending' && $this->driver === WhatsappServer::MODE_HOSTING => 'Not linked',
+            default => self::STATUSES[$this->status] ?? $this->status,
+        };
+    }
+
+    /**
+     * Whether the phone is linked on this hosting by pairing code (rather than by QR code to a gateway server).
+     */
+    public function onHosting(): bool
+    {
+        return $this->driver === WhatsappServer::MODE_HOSTING;
+    }
+
+    /**
+     * Whether a pairing code was asked for and the worker has not fetched it yet.
+     */
+    public function isWaitingForCode(): bool
+    {
+        return $this->onHosting() && $this->status !== 'connected' && filled($this->pairing_phone) && $this->pairing_code === null
+            && $this->pairing_requested_at?->gt(now()->subMinutes(WhatsappHostingWorker::PAIRING_WINDOW_MINUTES)) === true;
+    }
+
+    /**
+     * The pairing code to type on the phone, while it can still be used.
+     */
+    public function pairingCodeValid(): ?string
+    {
+        return $this->status !== 'connected' && $this->pairing_code !== null && $this->pairing_code_at?->gt(now()->subMinutes(WhatsappHostingWorker::CODE_VALID_MINUTES)) === true
+            ? $this->pairing_code : null;
     }
 }
