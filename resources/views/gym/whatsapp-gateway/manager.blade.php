@@ -4,6 +4,11 @@
         <a href="{{ route('gym.whatsapp-gateway.settings') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">WhatsApp Settings</a>
     </x-slot:header>
     @include('gym.fitness-center.partials.errors')
+    @if ($ownPhones > 0)
+        <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Messages go out free through your {{ $ownPhones }} linked {{ str('phone')->plural($ownPhones) }}. UltraMsg below is not used while phones are added. <a href="{{ route('gym.whatsapp-gateway.devices.index') }}" class="font-semibold underline">Manage phones</a></p>
+    @elseif ($freeAvailable)
+        <p class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">Send WhatsApp for free: link one or more of your own phones and set how many messages each sends per day. <a href="{{ route('gym.whatsapp-gateway.devices.index') }}" class="font-semibold underline">Free WhatsApp Phones</a></p>
+    @endif
     <p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><strong>DISCLAIMER:</strong> This is an unofficial service powered by a third-party vendor. Use it for transactional alerts only; for full safety use the official WhatsApp Cloud API.</p>
     <div class="grid items-start gap-6 xl:grid-cols-2">
         <div class="flex flex-col gap-6">

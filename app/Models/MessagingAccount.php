@@ -6,6 +6,7 @@ use Database\Factories\MessagingAccountFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A gym's connection to a messaging or ads provider (msg91, ultramsg, facebook), or with no gym the super admin's
@@ -85,13 +86,31 @@ class MessagingAccount extends Model
     }
 
     /**
-     * The account a message to someone at the branch goes out from: the branch's own when it has one set up,
-     * otherwise the gym's.
+     * The phones linked to the platform's own WhatsApp server for this third-party WhatsApp account.
+     *
+     * @return HasMany<WhatsappDevice, $this>
+     */
+    public function devices(): HasMany
+    {
+        return $this->hasMany(WhatsappDevice::class);
+    }
+
+    /**
+     * Whether third-party WhatsApp goes out through the account's own linked phones rather than UltraMsg.
+     */
+    public function usesOwnPhones(): bool
+    {
+        return $this->exists && $this->devices()->where('is_active', true)->exists();
+    }
+
+    /**
+     * The account a message to someone at the branch goes out from: the branch's own when it has one set up
+     * (credentials or linked phones), otherwise the gym's.
      */
     public static function sendingFor(int $gymId, string $provider, ?int $branchId): ?self
     {
         return self::query()->where('gym_id', $gymId)->where('provider', $provider)
             ->where(fn ($query) => $query->whereNull('branch_id')->when($branchId !== null, fn ($query) => $query->orWhere('branch_id', $branchId)))
-            ->get()->sortByDesc(fn (self $account): bool => $account->branch_id !== null && $account->credentials)->first();
+            ->get()->sortByDesc(fn (self $account): bool => $account->branch_id !== null && ($account->credentials || $account->usesOwnPhones()))->first();
     }
 }

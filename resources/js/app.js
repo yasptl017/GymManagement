@@ -801,3 +801,14 @@ document.querySelectorAll('[data-webcam]').forEach((form) => {
 
     form.closest('dialog')?.addEventListener('close', stop);
 });
+
+// data-refresh-image="<seconds>": reload an image (a WhatsApp QR code that renews itself) every few seconds.
+document.querySelectorAll('img[data-refresh-image]').forEach((image) => {
+    const source = image.src;
+
+    setInterval(() => {
+        const url = new URL(source, window.location.origin);
+        url.searchParams.set('t', Date.now());
+        image.src = url.toString();
+    }, Number(image.dataset.refreshImage) * 1000);
+});

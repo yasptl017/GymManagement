@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\TutorialVideoController as AdminTutorialVideoCont
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\WebsiteLeadController as AdminWebsiteLeadController;
 use App\Http\Controllers\Admin\WebsiteSectionController as AdminWebsiteSectionController;
+use App\Http\Controllers\Admin\WhatsappServerController as AdminWhatsappServerController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Device\BiometricPushController;
 use App\Http\Controllers\Gym\AccountExpenseController;
@@ -95,6 +96,7 @@ use App\Http\Controllers\Gym\TrainerController;
 use App\Http\Controllers\Gym\TrainerLeaveRequestController;
 use App\Http\Controllers\Gym\WebLinkController;
 use App\Http\Controllers\Gym\WhatsappApiController;
+use App\Http\Controllers\Gym\WhatsappDeviceController;
 use App\Http\Controllers\Gym\WhatsappGatewayController;
 use App\Http\Controllers\Gym\WhatsappSettingController;
 use App\Http\Controllers\HomeController;
@@ -170,6 +172,8 @@ Route::middleware('auth')->group(function () {
         Route::resource('faqs', AdminFaqController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('/facebook-app', [AdminFacebookAppController::class, 'edit'])->name('facebook-app.edit');
         Route::put('/facebook-app', [AdminFacebookAppController::class, 'update'])->name('facebook-app.update');
+        Route::get('/whatsapp-server', [AdminWhatsappServerController::class, 'edit'])->name('whatsapp-server.edit');
+        Route::put('/whatsapp-server', [AdminWhatsappServerController::class, 'update'])->name('whatsapp-server.update');
         Route::resource('exercises', AdminExerciseController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('/exercises/{exercise}/image', [AdminExerciseController::class, 'image'])->name('exercises.image');
         Route::prefix('website')->name('website.')->group(function () {
@@ -451,6 +455,14 @@ Route::middleware('auth')->group(function () {
             Route::post('/bulk', [WhatsappGatewayController::class, 'sendBulk'])->name('bulk.send');
             Route::get('/history', [WhatsappGatewayController::class, 'history'])->name('history');
             Route::post('/resend', [WhatsappGatewayController::class, 'resend'])->name('resend');
+            Route::prefix('phones')->name('devices.')->group(function (): void {
+                Route::get('/', [WhatsappDeviceController::class, 'index'])->name('index');
+                Route::post('/', [WhatsappDeviceController::class, 'store'])->name('store');
+                Route::put('/{whatsappDevice}', [WhatsappDeviceController::class, 'update'])->name('update');
+                Route::get('/{whatsappDevice}/qr', [WhatsappDeviceController::class, 'qr'])->name('qr');
+                Route::post('/{whatsappDevice}/logout', [WhatsappDeviceController::class, 'logout'])->name('logout');
+                Route::delete('/{whatsappDevice}', [WhatsappDeviceController::class, 'destroy'])->name('destroy');
+            });
         });
         Route::prefix('ads-connect')->name('ads-connect.')->group(function (): void {
             Route::get('/', [AdsConnectController::class, 'index'])->name('index');

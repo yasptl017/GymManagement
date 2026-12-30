@@ -116,13 +116,13 @@ class MessageCenter
     }
 
     /**
-     * Whether the gym has linked a WhatsApp number (UltraMsg) to send from.
+     * Whether the gym can send third-party WhatsApp: its own linked phones, or an UltraMsg instance.
      */
     public static function whatsappConnected(Gym $gym, ?Branch $branch = null): bool
     {
         $account = MessagingAccount::for($gym, 'ultramsg', $branch ?? self::senderBranch());
 
-        return $account->exists && $account->credential('token') !== null && filled($account->setting('instance_id'));
+        return $account->exists && (($account->credential('token') !== null && filled($account->setting('instance_id'))) || $account->usesOwnPhones());
     }
 
     /**

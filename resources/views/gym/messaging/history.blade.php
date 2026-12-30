@@ -46,7 +46,7 @@
                         <td class="px-4 py-4">@if ($log->status === 'FAILED')<input type="checkbox" name="ids[]" value="{{ $log->id }}" form="resend-form" data-select-row aria-label="Select message to {{ $log->recipient }}" class="size-4 accent-indigo-600">@endif</td>
                         <td class="whitespace-nowrap px-4 py-4">@if ($log->recipient_name)<span class="block font-medium text-slate-900">{{ $log->recipient_name }}</span>@endif{{ $log->recipient }}</td>
                         <td class="px-4 py-4">{{ MessageCenter::SOURCES[$log->source] ?? $log->source }}</td>
-                        <td class="px-4 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $badge($log->status) }}">{{ $log->status }}</span>@if ($log->error)<span class="mt-1 block text-xs text-rose-600">{{ $log->error }}</span>@endif</td>
+                        <td class="px-4 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $badge($log->status) }}">{{ $log->status }}</span>@if ($log->relationLoaded('device') && $log->device)<span class="mt-1 block text-xs text-slate-500">via {{ $log->device->name }}</span>@endif @if ($log->error)<span class="mt-1 block text-xs text-rose-600">{{ $log->error }}</span>@endif</td>
                         @if ($sms)<td class="px-4 py-4 tabular-nums">{{ $log->credits }} ({{ mb_strlen((string) $log->body) }} Characters)</td>@endif
                         <td class="whitespace-nowrap px-4 py-4">{{ $log->created_at->format('d M Y, H:i') }}</td>
                         <td class="px-4 py-4"><details><summary class="cursor-pointer font-medium text-indigo-600">View {{ $sms ? 'SMS' : 'Message' }}</summary><p class="mt-2 max-w-md text-sm whitespace-pre-line text-slate-600">{{ $log->body }}</p></details></td>

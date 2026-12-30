@@ -13,6 +13,7 @@ use App\Support\MessageCenter;
 use App\Support\MessagingOptions;
 use App\Support\UltraMsgWhatsapp;
 use App\Support\WhatsappCloudApi;
+use App\Support\WhatsappServer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * WhatsApp (Third Party): a phone linked by QR code through the gym's own UltraMsg instance.
+ * WhatsApp (Third Party): phones linked by QR code, either the gym's own phones on the platform's free WhatsApp
+ * server (see WhatsappDeviceController) or the gym's own UltraMsg instance.
  */
 class WhatsappGatewayController extends Controller
 {
@@ -33,6 +35,14 @@ class WhatsappGatewayController extends Controller
     private function configured(MessagingAccount $account): bool
     {
         return $account->exists && $account->credential('token') !== null && filled($account->setting('instance_id'));
+    }
+
+    /**
+     * Whether messages can go out: through the gym's own linked phones or its UltraMsg instance.
+     */
+    private function canSend(MessagingAccount $account): bool
+    {
+        return $account->usesOwnPhones() || $this->configured($account);
     }
 
     /**
@@ -56,7 +66,10 @@ class WhatsappGatewayController extends Controller
             }
         }
 
-        return view('gym.whatsapp-gateway.manager', ['account' => $account, 'configured' => $this->configured($account), 'state' => $state]);
+        return view('gym.whatsapp-gateway.manager', [
+            'account' => $account, 'configured' => $this->configured($account), 'state' => $state,
+            'ownPhones' => $account->exists ? $account->devices()->where('is_active', true)->count() : 0, 'freeAvailable' => WhatsappServer::configured() !== null,
+        ]);
     }
 
     public function saveCredentials(SaveWhatsappGatewayRequest $request, BranchContext $context): RedirectResponse
@@ -108,8 +121,8 @@ class WhatsappGatewayController extends Controller
     {
         $data = $request->validate(['country_code' => ['required', 'string', 'regex:/^\+?\d{1,4}$/'], 'mobile' => ['required', 'string', 'regex:/^[0-9\s-]{6,14}$/'], 'body' => ['required', 'string', 'max:1000']]);
         $account = $this->account($context);
-        if (! $this->configured($account)) {
-            return back()->withErrors(['mobile' => 'Save your WhatsApp gateway before sending a test message.']);
+        if (! $this->canSend($account)) {
+            return back()->withErrors(['mobile' => 'Add a phone under Free WhatsApp Phones or save your UltraMsg instance before sending a test message.']);
         }
         $log = $context->gymOrFail()->messageLogs()->create([
             'branch_id' => $context->loginBranch()?->id, 'created_by' => $request->user()->id, 'channel' => 'whatsapp', 'provider' => 'ultramsg', 'source' => 'TEST',
@@ -142,14 +155,14 @@ class WhatsappGatewayController extends Controller
 
     public function bulk(BranchContext $context): View
     {
-        return view('gym.messaging.bulk', ['channel' => 'whatsapp', 'configured' => $this->configured($this->account($context)), 'defaultTemplate' => null, 'selectedBranch' => $context->selected(), 'audiences' => MessageCenter::audiencesWithCounts($context->gymOrFail(), $context->inScope()->pluck('id'))]);
+        return view('gym.messaging.bulk', ['channel' => 'whatsapp', 'configured' => $this->canSend($this->account($context)), 'defaultTemplate' => null, 'selectedBranch' => $context->selected(), 'audiences' => MessageCenter::audiencesWithCounts($context->gymOrFail(), $context->inScope()->pluck('id'))]);
     }
 
     public function sendBulk(SendBulkMessageRequest $request, BranchContext $context): RedirectResponse
     {
         $gym = $context->gymOrFail();
-        if (! $this->configured($this->account($context))) {
-            return back()->withErrors(['audience' => 'Link WhatsApp in the QR Manager before sending messages.'])->withInput();
+        if (! $this->canSend($this->account($context))) {
+            return back()->withErrors(['audience' => 'Link WhatsApp under Free WhatsApp Phones or in the QR Manager before sending messages.'])->withInput();
         }
         $recipients = $request->recipients();
         if ($recipients->isEmpty()) {
@@ -170,7 +183,7 @@ class WhatsappGatewayController extends Controller
 
         return view('gym.messaging.history', [
             'channel' => 'whatsapp', 'kind' => 'all', 'stats' => MessageCenter::stats($gym, 'whatsapp', 7), 'days' => 7,
-            'logs' => MessageCenter::history($gym, 'whatsapp', $filters)->with('client')->latest('id')->paginate(25)->withQueryString(),
+            'logs' => MessageCenter::history($gym, 'whatsapp', $filters)->with(['client', 'device'])->latest('id')->paginate(25)->withQueryString(),
             'sources' => MessageCenter::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'whatsapp'))->distinct()->orderBy('source')->pluck('source')->all(),
         ]);
     }

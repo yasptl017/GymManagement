@@ -81,6 +81,7 @@ class AdminPanel
                 ]],
                 ['label' => 'Integrations', 'icon' => 'settings', 'children' => [
                     ['label' => 'Facebook App', 'url' => route('admin.facebook-app.edit'), 'active' => request()->routeIs('admin.facebook-app.*')],
+                    ['label' => 'WhatsApp Server', 'url' => route('admin.whatsapp-server.edit'), 'active' => request()->routeIs('admin.whatsapp-server.*')],
                 ]],
                 ['label' => 'Workouts & Diet', 'icon' => 'dumbbell', 'children' => [
                     ['label' => 'General Exercise List', 'url' => route('admin.exercises.index'), 'active' => request()->routeIs('admin.exercises.*')],
@@ -173,6 +174,7 @@ class AdminPanel
                     ['label' => 'WhatsApp API', 'url' => route('gym.notifications.whatsapp-api.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp-api.*')],
                     ['label' => 'WhatsApp Campaigns', 'url' => route('gym.catalog.index', 'whatsapp-campaigns'), 'active' => request()->routeIs('gym.catalog.*') && request()->route('kind') === 'whatsapp-campaigns'],
                     ['label' => 'WhatsApp (Third Party)', 'children' => [
+                        ['label' => 'Free WhatsApp Phones', 'url' => route('gym.whatsapp-gateway.devices.index'), 'active' => request()->routeIs('gym.whatsapp-gateway.devices.*')],
                         ['label' => 'QR Manager', 'url' => route('gym.whatsapp-gateway.manager'), 'active' => request()->routeIs('gym.whatsapp-gateway.manager')],
                         ['label' => 'WhatsApp Settings', 'url' => route('gym.whatsapp-gateway.settings'), 'active' => request()->routeIs('gym.whatsapp-gateway.settings')],
                         ['label' => 'Extended WhatsApp', 'url' => route('gym.whatsapp-gateway.bulk'), 'active' => request()->routeIs('gym.whatsapp-gateway.bulk')],
