@@ -1,0 +1,13 @@
+{
+    "name": "gym-whatsapp-worker",
+    "private": true,
+    "description": "Sends the gym's WhatsApp messages from linked phones, run by cron on the web hosting.",
+    "type": "module",
+    "engines": {
+        "node": ">=20"
+    },
+    "dependencies": {
+        "@whiskeysockets/baileys": "7.3.1",
+        "pino": "^9.6.0"
+    }
+}
