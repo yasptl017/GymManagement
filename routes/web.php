@@ -11,6 +11,8 @@ use App\Http\Controllers\Admin\PlatformSubscriptionController as AdminPlatformSu
 use App\Http\Controllers\Admin\StatisticsController as AdminStatisticsController;
 use App\Http\Controllers\Admin\TutorialVideoController as AdminTutorialVideoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\WebsiteLeadController as AdminWebsiteLeadController;
+use App\Http\Controllers\Admin\WebsiteSectionController as AdminWebsiteSectionController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Device\BiometricPushController;
 use App\Http\Controllers\Gym\AccountExpenseController;
@@ -100,11 +102,13 @@ use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\Site\CheckInController as SiteCheckInController;
 use App\Http\Controllers\Site\EnquiryFormController;
 use App\Http\Controllers\Site\LandingController;
+use App\Http\Controllers\WebsiteController;
+use App\Support\WebsiteContent;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [WebsiteController::class, 'home'])->name('website.home');
+Route::post('/demo-request', [WebsiteController::class, 'storeLead'])->middleware('throttle:5,1')->name('website.leads.store');
+Route::get('/website/images/{file}', [WebsiteController::class, 'image'])->name('website.image');
 
 Route::prefix('iclock')->name('device.biometric.')->middleware('throttle:240,1')->group(function () {
     Route::match(['get', 'post'], '/cdata', [BiometricPushController::class, 'data'])->name('data');
@@ -168,6 +172,15 @@ Route::middleware('auth')->group(function () {
         Route::put('/facebook-app', [AdminFacebookAppController::class, 'update'])->name('facebook-app.update');
         Route::resource('exercises', AdminExerciseController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('/exercises/{exercise}/image', [AdminExerciseController::class, 'image'])->name('exercises.image');
+        Route::prefix('website')->name('website.')->group(function () {
+            Route::get('/', [AdminWebsiteSectionController::class, 'index'])->name('index');
+            Route::put('/layout', [AdminWebsiteSectionController::class, 'layout'])->name('layout');
+            Route::get('/leads', [AdminWebsiteLeadController::class, 'index'])->name('leads.index');
+            Route::put('/leads/{lead}', [AdminWebsiteLeadController::class, 'update'])->name('leads.update');
+            Route::delete('/leads/{lead}', [AdminWebsiteLeadController::class, 'destroy'])->name('leads.destroy');
+            Route::get('/{section}', [AdminWebsiteSectionController::class, 'edit'])->whereIn('section', array_keys(WebsiteContent::sections()))->name('edit');
+            Route::put('/{section}', [AdminWebsiteSectionController::class, 'update'])->whereIn('section', array_keys(WebsiteContent::sections()))->name('update');
+        });
     });
 
     Route::prefix('gym')->name('gym.')->middleware('gym.access')->group(function () {

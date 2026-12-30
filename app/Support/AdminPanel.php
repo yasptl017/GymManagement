@@ -70,6 +70,11 @@ class AdminPanel
                 ]],
                 ['label' => 'Statistics', 'icon' => 'chart', 'url' => route('admin.statistics.index'), 'active' => request()->routeIs('admin.statistics.*')],
                 ['label' => 'Users & Logins', 'icon' => 'users', 'url' => route('admin.users.index'), 'active' => request()->routeIs('admin.users.*')],
+                ['label' => 'Website', 'icon' => 'eye', 'children' => [
+                    ['label' => 'Page Content', 'url' => route('admin.website.index'), 'active' => request()->routeIs('admin.website.index', 'admin.website.edit')],
+                    ['label' => 'Demo Requests', 'url' => route('admin.website.leads.index'), 'active' => request()->routeIs('admin.website.leads.*')],
+                    ['label' => 'View Website', 'url' => route('website.home'), 'active' => false],
+                ]],
                 ['label' => 'Tutorial & Help Videos', 'icon' => 'document', 'children' => [
                     ['label' => 'Tutorial Videos', 'url' => route('admin.tutorials.index'), 'active' => request()->routeIs('admin.tutorials.*')],
                     ['label' => "FAQ's", 'url' => route('admin.faqs.index'), 'active' => request()->routeIs('admin.faqs.*')],
