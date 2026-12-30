@@ -9,6 +9,7 @@ use App\Models\AccountSession;
 use App\Models\AccountVendor;
 use App\Models\Batch;
 use App\Models\Branch;
+use App\Models\Coupon;
 use App\Models\Enquiry;
 use App\Models\Gym;
 use App\Models\MembershipPlan;
@@ -123,6 +124,32 @@ test('freezing extension and transfer record history and change the subscription
     $this->get(route('gym.accounts.registers.index', 'transfer-register'))->assertOk()->assertSee('AccountsAlice')->assertSee('TransferBob');
     expect(AccountEvent::count())->toBe(3);
 });
+test('extension and freeze accept the days as the form sends them', function (string $operation): void {
+    $end = $this->subscription->end_date->copy();
+
+    $this->post(route('gym.accounts.subscriptions.transaction', $this->subscription), accountOperation($operation, ['days' => '2', 'fee' => '0']))
+        ->assertSessionHasNoErrors()->assertRedirect();
+
+    expect($this->subscription->fresh()->end_date->toDateString())->toBe($end->addDays(2)->toDateString());
+})->with(['extend', 'freeze']);
+test('a coupon limited to a member applies with the member code shown in the app', function (): void {
+    $coupon = Coupon::factory()->for($this->gym)->create(['code' => 'QA50', 'type' => 'flat', 'discount' => 50, 'member_code' => $this->member->code, 'member_type' => 'both']);
+
+    $this->post(route('gym.accounts.subscriptions.transaction', $this->subscription), accountOperation('coupon', ['coupon_code' => 'QA50']))->assertSessionHasNoErrors();
+
+    expect($this->subscription->fresh()->total_price)->toBe('1950.00')->and($coupon->code)->toBe('QA50');
+});
+test('a coupon that cannot be applied says why', function (array $coupon, string $reason): void {
+    Coupon::factory()->for($this->gym)->create(['code' => 'QA50', 'type' => 'flat', 'discount' => 50, 'member_type' => 'both', ...$coupon]);
+
+    $this->post(route('gym.accounts.subscriptions.transaction', $this->subscription), accountOperation('coupon', ['coupon_code' => 'QA50']))
+        ->assertSessionHasErrors(['coupon_code' => $reason]);
+})->with([
+    'another member' => [['member_code' => 'ENQ-999999'], 'This coupon is only for member ENQ-999999.'],
+    'expired' => [['expires_on' => '2026-12-01'], 'This coupon expired on 01 Dec 2026.'],
+    'bill too small' => [['min_order' => 5000], 'This coupon needs a bill of at least ₹5,000.00.'],
+    'existing members only' => [['member_type' => 'existing'], 'This coupon is only for existing members (with an earlier membership).'],
+]);
 test('upgrade downgrade cancellation and deletion keep audit records', function (): void {
     $plan = MembershipPlan::factory()->for($this->gym)->create(['name' => 'Premium']);
     $url = route('gym.accounts.subscriptions.transaction', $this->subscription);

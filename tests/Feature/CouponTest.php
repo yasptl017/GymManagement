@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Branch;
 use App\Models\Coupon;
+use App\Models\Enquiry;
 use App\Models\Gym;
 use App\Models\MembershipPlan;
 use App\Models\User;
@@ -58,12 +60,13 @@ test('the add coupon form shows the coupon fields', function () {
 
 test('a coupon is saved for the gym with its code in capitals', function () {
     $plan = MembershipPlan::factory()->for($this->gym)->create();
+    $member = Enquiry::factory()->for(Branch::factory()->for($this->gym))->create();
 
     $this->actingAs($this->owner)
         ->post(route('gym.coupons.store'), couponForm([
             'code' => ' 30 first100 ',
             'membership_plan_id' => $plan->id,
-            'member_code' => 'MEM-104',
+            'member_code' => (string) $member->id,
             'starts_on' => '2026-12-15',
             'expires_on' => '2027-01-31',
             'max_redemptions' => '100',
@@ -87,7 +90,7 @@ test('a coupon is saved for the gym with its code in capitals', function () {
         ->type->toBe('percentage')
         ->discount->toBe('30.00')
         ->membership_plan_id->toBe($plan->id)
-        ->member_code->toBe('MEM-104')
+        ->member_code->toBe(Enquiry::codeFor($member->id))
         ->member_type->toBe('new')
         ->max_redemptions->toBe(100)
         ->max_redemptions_per_member->toBe(1)
@@ -254,3 +257,10 @@ test('a deactivated coupon shows as deactivated and is found by its status', fun
     $this->actingAs($this->owner)->get(route('gym.coupons.index', ['search' => 'summ']))
         ->assertSee('Summer Offer')->assertDontSee('Diwali Offer');
 });
+
+test('a coupon can only be limited to a member of the gym', function (string $code) {
+    $this->actingAs($this->owner)->post(route('gym.coupons.store'), couponForm(['member_code' => $code]))->assertSessionHasErrors('member_code');
+})->with([
+    'not a member code' => 'MEM-104',
+    'another gym member' => fn (): string => Enquiry::factory()->create()->code,
+]);

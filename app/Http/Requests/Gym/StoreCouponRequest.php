@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Gym;
 
+use App\Models\Enquiry;
 use App\Support\BranchContext;
 use App\Support\CouponOptions;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -33,8 +35,18 @@ class StoreCouponRequest extends FormRequest
         $this->merge([
             'name' => $this->filled('name') ? $this->string('name')->squish()->toString() : null,
             'code' => $this->filled('code') ? $this->string('code')->replaceMatches('/\s+/', '')->upper()->toString() : null,
-            'member_code' => $this->filled('member_code') ? $this->string('member_code')->trim()->toString() : null,
+            'member_code' => $this->filled('member_code') ? self::clientCode($this->string('member_code')->trim()->toString()) : null,
         ]);
+    }
+
+    /**
+     * A member code as stored on the coupon: "enq-42", "42" or the old "CL-42" become "ENQ-000042".
+     */
+    private static function clientCode(string $code): string
+    {
+        $id = Enquiry::idFromCode((string) preg_replace('/^CL-/i', '', $code));
+
+        return $id === null ? $code : Enquiry::codeFor($id);
     }
 
     /**
@@ -60,7 +72,12 @@ class StoreCouponRequest extends FormRequest
             ],
             'fitness_service' => ['nullable', 'prohibits:membership_plan_id', Rule::in(array_keys(CouponOptions::fitnessServices()))],
             'membership_plan_id' => ['nullable', 'integer', Rule::exists('membership_plans', 'id')->where('gym_id', $gym?->id)->where(fn ($query) => app(BranchContext::class)->availableIn($query))],
-            'member_code' => ['nullable', 'string', 'max:32'],
+            'member_code' => ['nullable', 'string', 'max:32', function (string $attribute, mixed $value, Closure $fail): void {
+                $id = is_string($value) ? Enquiry::idFromCode($value) : null;
+                if ($id === null || ! Enquiry::query()->whereKey($id)->whereIn('branch_id', app(BranchContext::class)->branches()->pluck('id'))->exists()) {
+                    $fail('No member has this code. Use the member code from their profile, e.g. ENQ-000042.');
+                }
+            }],
             'member_type' => ['required', Rule::in(CouponOptions::keys('member_type'))],
             'starts_on' => ['nullable', 'date'],
             'expires_on' => ['nullable', 'date', ...($this->filled('starts_on') ? ['after_or_equal:starts_on'] : [])],

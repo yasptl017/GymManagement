@@ -6,6 +6,7 @@ use App\Models\AccountEvent;
 use App\Models\AccountReceipt;
 use App\Models\AccountSession;
 use App\Models\Coupon;
+use App\Models\Enquiry;
 use App\Models\MembershipPlan;
 use App\Models\Subscription;
 use App\Models\User;
@@ -61,20 +62,9 @@ class AccountTransactions
                 $snapshot += ['Receipt No.' => 'REC-'.str_pad((string) $receipt->id, 6, '0', STR_PAD_LEFT), 'Receipt Date' => $data['date'], 'Write Off Amount' => $receipt->amount];
             } elseif ($op === 'coupon') {
                 $coupon = Coupon::query()->where('gym_id', $context->gymOrFail()->id)->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $s->branch_id))->where('code', $data['coupon_code'])->lockForUpdate()->first();
-                $eligible = $coupon && $coupon->status === 'active' && empty($meta['coupon_id']);
-                if ($eligible) {
-                    $eligible = (! $coupon->membership_plan_id || $coupon->membership_plan_id === $s->membership_plan_id)
-                     && (! $coupon->fitness_service || in_array($coupon->fitness_service, $s->membershipPlan?->categories ?? [], true))
-                     && (! $coupon->member_code || in_array($coupon->member_code, ['CL-'.$s->enquiry_id, (string) $s->enquiry_id], true))
-                     && (! $coupon->min_order || $total >= self::cents($coupon->min_order)) && (! $coupon->max_order || $total <= self::cents($coupon->max_order));
-                    $previous = Subscription::query()->where('enquiry_id', $s->enquiry_id)->whereKeyNot($s->id)->exists();
-                    $eligible = $eligible && ($coupon->member_type === 'both' || ! $coupon->member_type || ($coupon->member_type === 'existing' ? $previous : ! $previous));
-                    $uses = AccountEvent::query()->where('kind', 'coupon-code-register')->where('data->coupon_id', $coupon->id);
-                    $eligible = $eligible && (! $coupon->max_redemptions || (clone $uses)->count() < $coupon->max_redemptions)
-                     && (! $coupon->max_redemptions_per_member || (clone $uses)->where('data->member_id', $s->enquiry_id)->count() < $coupon->max_redemptions_per_member);
-                }
-                if (! $eligible) {
-                    throw ValidationException::withMessages(['coupon_code' => 'This coupon is not available for this subscription.']);
+                $problem = self::couponProblem($coupon, $s, $meta, $total);
+                if ($problem !== null) {
+                    throw ValidationException::withMessages(['coupon_code' => $problem]);
                 }
                 abort_if(app(StaffAccess::class)->isStaff() && ! request()->user()->staffProfile->allow_discounting, 403);
                 $discount = in_array($coupon->type, CouponOptions::PERCENTAGE_TYPES, true) ? (int) round($total * (float) $coupon->discount / 100) : (in_array($coupon->type, CouponOptions::FLAT_TYPES, true) ? self::cents($coupon->discount) : 0);
@@ -99,6 +89,7 @@ class AccountTransactions
                 $snapshot = array_replace($snapshot, ['coupon_id' => $coupon->id, 'member_id' => $s->enquiry_id, 'Coupon Name' => $coupon->name, 'Coupon Code' => $coupon->code, 'Coupon Type' => CouponOptions::label('type', $coupon->type), 'Coupon Status' => 'Redeemed', 'Coupon Discount' => $discount / 100, 'Total Sale Amount' => $s->total_price, 'Payment Date' => $data['date']]);
                 $kind = 'coupon-code-register';
             } elseif (in_array($op, ['freeze', 'extend'], true)) {
+                $data['days'] = (int) $data['days'];
                 $s->end_date = $s->end_date->addDays($data['days']);
                 $s->total_price = ($total + $fee) / 100;
                 $kind = $op === 'freeze' ? 'freeze-register' : 'extension-register';
@@ -171,6 +162,60 @@ class AccountTransactions
             $event->created_by = $actor->id;
             $event->save();
         });
+    }
+
+    /**
+     * Why the coupon cannot be applied to the subscription, or null when it can.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private static function couponProblem(?Coupon $coupon, Subscription $s, array $meta, int $total): ?string
+    {
+        if ($coupon === null) {
+            return 'No coupon has this code at this branch.';
+        }
+        if (! empty($meta['coupon_id'])) {
+            return 'A coupon has already been applied to this subscription.';
+        }
+        $status = $coupon->status;
+        if ($status !== 'active') {
+            return match ($status) {
+                'scheduled' => 'This coupon starts on '.$coupon->starts_on?->format('d M Y').'.',
+                'expired' => 'This coupon expired on '.$coupon->expires_on?->format('d M Y').'.',
+                default => 'This coupon is deactivated.',
+            };
+        }
+        if ($coupon->membership_plan_id && $coupon->membership_plan_id !== $s->membership_plan_id) {
+            return 'This coupon is only for the '.($coupon->membershipPlan?->name ?? 'another').' membership.';
+        }
+        if ($coupon->fitness_service && ! in_array($coupon->fitness_service, $s->membershipPlan?->categories ?? [], true)) {
+            return 'This coupon is only for '.(CouponOptions::fitnessServices()[$coupon->fitness_service] ?? $coupon->fitness_service).' memberships.';
+        }
+        if ($coupon->member_code && Enquiry::idFromCode((string) preg_replace('/^CL-/i', '', $coupon->member_code)) !== $s->enquiry_id) {
+            return 'This coupon is only for member '.$coupon->member_code.'.';
+        }
+        if ($coupon->min_order && $total < self::cents($coupon->min_order)) {
+            return 'This coupon needs a bill of at least ₹'.number_format((float) $coupon->min_order, 2).'.';
+        }
+        if ($coupon->max_order && $total > self::cents($coupon->max_order)) {
+            return 'This coupon is only for bills up to ₹'.number_format((float) $coupon->max_order, 2).'.';
+        }
+        $hasEarlierSubscription = Subscription::query()->where('enquiry_id', $s->enquiry_id)->whereKeyNot($s->id)->exists();
+        if ($coupon->member_type === 'existing' && ! $hasEarlierSubscription) {
+            return 'This coupon is only for existing members (with an earlier membership).';
+        }
+        if ($coupon->member_type === 'new' && $hasEarlierSubscription) {
+            return 'This coupon is only for new members (without an earlier membership).';
+        }
+        $uses = AccountEvent::query()->where('kind', 'coupon-code-register')->where('data->coupon_id', $coupon->id);
+        if ($coupon->max_redemptions && (clone $uses)->count() >= $coupon->max_redemptions) {
+            return 'This coupon has been used the most times allowed.';
+        }
+        if ($coupon->max_redemptions_per_member && (clone $uses)->where('data->member_id', $s->enquiry_id)->count() >= $coupon->max_redemptions_per_member) {
+            return 'This member has already used this coupon the most times allowed.';
+        }
+
+        return null;
     }
 
     public static function cents(mixed $value): int

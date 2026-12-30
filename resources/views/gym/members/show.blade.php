@@ -17,7 +17,11 @@
     $billing = fn (array $query = []) => route('gym.billing.create', ['member' => $member->code, ...$query]);
     $operation = fn (string $operation) => $latest ? route('gym.accounts.subscriptions.show', $latest).'#transaction-'.$operation : null;
     $medical = $member->medical_history ?? [];
-    $emergency = $member->emergency_contact ?? [];
+    // The profile's own emergency contact, or else the guardian entered on the add/edit member form.
+    $emergency = array_filter($member->emergency_contact ?? []) ?: array_filter([
+        'name' => trim($member->guardian_first_name.' '.$member->guardian_last_name) ?: null,
+        'mobile' => $member->guardian_mobile, 'email' => $member->guardian_email, 'relation' => $member->guardian_relation,
+    ]);
     $assignment = $member->workout_assignment ?? [];
     $staffAccess = app(\App\Support\StaffAccess::class);
     $canDeleteAttendance = ! $staffAccess->isStaff() || ($staffAccess->has('members.view') && $staffAccess->has('customer_attendance.delete'));
@@ -315,7 +319,7 @@
                                 <div class="{{ $detail }}"><dt class="text-slate-500">Name</dt><dd class="text-slate-900">{{ $emergency['name'] ?? '—' }}</dd></div>
                                 <div class="{{ $detail }}"><dt class="text-slate-500">Mobile Number</dt><dd class="text-slate-900">{{ $emergency['mobile'] ?? '—' }}</dd></div>
                                 <div class="{{ $detail }}"><dt class="text-slate-500">Email Address</dt><dd class="text-slate-900">{{ $emergency['email'] ?? '—' }}</dd></div>
-                                <div class="{{ $detail }}"><dt class="text-slate-500">Relationship</dt><dd class="text-slate-900">{{ MemberProfileOptions::RELATIONS[$emergency['relation'] ?? ''] ?? '—' }}</dd></div>
+                                <div class="{{ $detail }}"><dt class="text-slate-500">Relationship</dt><dd class="text-slate-900">{{ MemberProfileOptions::RELATIONS[$emergency['relation'] ?? ''] ?? ($emergency['relation'] ?? '—') }}</dd></div>
                             </dl>
                         </section>
 

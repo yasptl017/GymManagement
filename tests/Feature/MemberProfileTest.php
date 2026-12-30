@@ -313,3 +313,10 @@ test('the edit subscription trainers are those of the member\'s branch', functio
     $this->put(route('gym.accounts.subscriptions.update', $subscription), ['start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'invoice_date' => '2026-12-01', 'trainer_id' => $own->user_id])
         ->assertSessionHasNoErrors();
 });
+
+test('the emergency contact shows the guardian entered on the member form', function () {
+    $this->member->update(['guardian_first_name' => 'Ramesh', 'guardian_last_name' => 'Prajapati', 'guardian_mobile' => '9898989898', 'guardian_email' => 'ramesh@example.test', 'guardian_relation' => 'Uncle']);
+
+    $this->actingAs($this->owner)->get(route('gym.members.show', $this->member))->assertOk()
+        ->assertSeeInOrder(['Emergency Contact Details', 'Ramesh Prajapati', '9898989898', 'ramesh@example.test', 'Uncle']);
+});
