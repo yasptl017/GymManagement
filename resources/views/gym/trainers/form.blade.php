@@ -62,10 +62,7 @@
             </x-form.field>
 
             <x-form.field name="mobile" label="Mobile Number" required>
-                <div class="flex gap-2">
-                    <x-form.control name="country_code" :value="$values['country_code'] ?? null" maxlength="5" class="w-20 shrink-0 text-center" aria-label="Country code" />
-                    <x-form.control name="mobile" :value="$values['mobile'] ?? null" type="tel" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210" data-digits-only required />
-                </div>
+                <x-form.phone name="mobile" code-name="country_code" :value="$values['mobile'] ?? null" :code-value="$values['country_code'] ?? null" maxlength="10" placeholder="9876543210" data-digits-only required />
                 <x-form.error name="country_code" />
             </x-form.field>
 

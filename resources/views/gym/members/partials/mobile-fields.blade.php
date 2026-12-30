@@ -1,12 +1,9 @@
 {{-- Mobile, "reluctant to give mobile" and alternate mobile fields of the member forms. --}}
 @php($mobileWithheld = (bool) old('mobile_withheld', $values['mobile_withheld'] ?? false))
 
-<div class="flex flex-col gap-2 sm:col-span-2">
+<div class="flex flex-col gap-2">
     <x-form.field name="mobile" label="Mobile Number" required>
-        <div class="flex gap-2">
-            <x-form.control name="country_code" :value="$values['country_code'] ?? null" maxlength="5" class="w-20 shrink-0 text-center" aria-label="Country code" />
-            <x-form.control name="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210" data-digits-only data-mobile-check="{{ route('gym.enquiries.check-mobile') }}" :disabled="$mobileWithheld" required />
-        </div>
+        <x-form.phone name="mobile" code-name="country_code" :code-value="$values['country_code'] ?? null" maxlength="10" placeholder="9876543210" data-digits-only data-mobile-check="{{ route('gym.enquiries.check-mobile') }}" :disabled="$mobileWithheld" required />
         <x-form.error name="country_code" />
     </x-form.field>
 
@@ -26,9 +23,6 @@
 </div>
 
 <x-form.field name="alternate_mobile" label="Alternate Mobile Number">
-    <div class="flex gap-2">
-        <x-form.control name="alternate_country_code" :value="$values['alternate_country_code'] ?? null" maxlength="5" class="w-20 shrink-0 text-center" aria-label="Alternate country code" />
-        <x-form.control name="alternate_mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210" data-digits-only />
-    </div>
+    <x-form.phone name="alternate_mobile" code-name="alternate_country_code" :code-value="$values['alternate_country_code'] ?? null" code-label="Alternate country code" maxlength="10" placeholder="9876543210" data-digits-only />
     <x-form.error name="alternate_country_code" />
 </x-form.field>
