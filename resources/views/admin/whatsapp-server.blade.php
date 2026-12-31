@@ -24,7 +24,7 @@
             <code class="{{ $codeClass }} min-w-0 flex-1">{{ $schedulerCron }}</code>
             <button type="button" data-copy="{{ $schedulerCron }}" class="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"><span data-copy-label>Copy</span></button>
         </span>
-        <p class="mt-1 text-xs text-slate-500">It sends queued SMS, UltraMsg WhatsApp and email every minute, the automatic messages every hour and syncs the biometric devices every night.</p>
+        <p class="mt-1 text-xs text-slate-500">It sends queued SMS, UltraMsg WhatsApp and email every minute, the automatic messages every hour and syncs the biometric devices every night. If this box stays red, open storage/logs/scheduler.log on the hosting to see why.</p>
     </section>
 
     <div class="grid gap-4 sm:grid-cols-3">

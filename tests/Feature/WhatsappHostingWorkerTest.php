@@ -83,7 +83,7 @@ test('the super admin sees whether background jobs run and the scheduler cron jo
     $this->actingAs(User::factory()->superAdmin()->create());
 
     $this->get(route('admin.whatsapp-server.edit'))->assertOk()
-        ->assertSee('cd '.base_path().' &amp;&amp; /usr/bin/php artisan schedule:run', false)
+        ->assertSee('/usr/bin/php '.base_path('artisan').' schedule:run &gt;&gt; '.storage_path('logs/scheduler.log').' 2&gt;&amp;1', false)
         ->assertSee('The scheduler has not run yet.')
         ->assertDontSee('QUEUE_CONNECTION in the .env file');
 

@@ -18,11 +18,12 @@ class Scheduler
     public const int STALE_MINUTES = 5;
 
     /**
-     * The command to add as an every-minute cron job.
+     * The command to add as an every-minute cron job: full paths only, like the WhatsApp worker's job, with what it
+     * prints kept in storage/logs/scheduler.log so a failing job can be looked into.
      */
     public static function cronCommand(string $php = '/usr/bin/php'): string
     {
-        return 'cd '.base_path().' && '.$php.' artisan schedule:run >> /dev/null 2>&1';
+        return $php.' '.base_path('artisan').' schedule:run >> '.storage_path('logs/scheduler.log').' 2>&1';
     }
 
     public static function beat(): void
