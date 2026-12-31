@@ -17,8 +17,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Queue::fake();
-    // 08:00 AM in India: the 07:30 AM automations are due, the 11:00 AM ones are not yet.
-    $this->travelTo('2026-12-24 02:30:00');
+    // 08:00 AM: the 07:30 AM automations are due, the 11:00 AM ones are not yet.
+    $this->travelTo('2026-12-24 08:00:00');
     $this->gym = Gym::factory()->create(['name' => 'Red Cross']);
     $this->branch = Branch::factory()->for($this->gym)->create();
     $this->client = fn (array $attributes = []): Enquiry => Enquiry::factory()->for($this->branch)->create([
@@ -55,7 +55,7 @@ test('an automation waits for its time of day and must be switched on', function
 
     $this->artisan('app:send-automatic-messages')->expectsOutput('Queued 0 SMS and 0 WhatsApp messages.');
 
-    $this->travelTo('2026-12-24 05:30:00'); // 11:00 AM in India
+    $this->travelTo('2026-12-24 11:00:00');
     $this->artisan('app:send-automatic-messages')->expectsOutput('Queued 0 SMS and 1 WhatsApp messages.');
     expect(MessageLog::query()->sole()->body)->toBe(str_replace(['{name}', '{gym}'], ['Asha', 'Red Cross'], MessagingOptions::WHATSAPP_TEXTS['birthday']));
 });
@@ -75,7 +75,7 @@ test('sms automations use the saved msg91 template with the client values', func
 
 test('irregular members, class reminders and new enquiries and bills', function () {
     ($this->whatsapp)(['irregular_member', 'class_reminder', 'enquiry', 'subscription']);
-    $this->travelTo('2026-12-24 14:30:00'); // 08:00 PM in India
+    $this->travelTo('2026-12-24 20:00:00');
     $away = ($this->client)();
     Subscription::factory()->for($this->branch)->for($away, 'member')->create(['start_date' => '2026-12-01', 'end_date' => '2027-02-28', 'invoice_date' => '2026-12-01', 'created_at' => '2026-12-01']);
     MemberAttendance::factory()->for($this->branch)->create(['enquiry_id' => $away->id, 'checked_in_at' => '2026-12-10 08:00:00', 'checked_out_at' => '2026-12-10 09:00:00']);

@@ -95,7 +95,7 @@ class AutomaticMessages
         $branchIds = $gym->branches()->pluck('id');
         $now = Carbon::instance($now)->setTimezone(self::TIMEZONE);
         $today = Carbon::parse($now->toDateString());
-        $since = $now->copy()->utc()->subHours(self::EVENT_WINDOW_HOURS);
+        $since = $now->copy()->setTimezone(config('app.timezone'))->subHours(self::EVENT_WINDOW_HOURS);
         $clients = fn (Builder $query) => $query->whereNull('deactivated_at')->whereNotNull('mobile');
         $subscriptions = fn (): Builder => Subscription::query()->whereIn('branch_id', $branchIds)->whereNull('renewed_at')
             ->whereHas('member', $clients)->with('member');

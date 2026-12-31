@@ -176,7 +176,7 @@ test('a branch login saves and uses its own SMS account and sees only its own me
 
 test('automatic messages go out from each branch\'s own account, and the gym account covers the rest', function () {
     Queue::fake();
-    $this->travelTo('2026-12-24 02:30:00');
+    $this->travelTo('2026-12-24 08:00:00');
     $automations = ['settings' => ['instance_id' => 'instance12345', 'automations' => ['on_expiry']]];
     MessagingAccount::factory()->for($this->gym)->ultraMsg()->create($automations);
     $branchAccount = MessagingAccount::factory()->for($this->gym)->ultraMsg()->create($automations);
