@@ -28,9 +28,9 @@
     <section class="rounded-xl border border-slate-200 bg-white">
         <form method="GET" action="{{ route('gym.members.feedback') }}" class="flex flex-col gap-4 p-5">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <fieldset class="flex flex-col gap-1.5">
+                <fieldset class="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
                     <legend class="mb-1.5 text-sm font-medium text-slate-700">Period</legend>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
                         <label for="from" class="sr-only">From</label>
                         <input id="from" type="date" name="from" value="{{ $filters['from'] }}" class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
                         <span class="text-xs text-slate-400">to</span>
@@ -43,7 +43,7 @@
                 <x-form.select name="gender" label="Gender" :options="EnquiryOptions::for('gender')" :value="$filters['gender'] ?? null" placeholder="All" />
                 <x-form.select name="trainer" label="Trainers" :options="$trainers->pluck('name', 'id')->all()" :value="$filters['trainer'] ?? null" placeholder="All Trainers" />
                 <x-form.select name="question_type" label="Question Type" :options="MemberFeedback::QUESTION_TYPES" :value="$filters['question_type'] ?? null" placeholder="All Types" />
-                <x-form.select name="question" label="Question" :options="$questions->mapWithKeys(fn ($question) => [$question => $question])->all()" :value="$filters['question'] ?? null" placeholder="All Questions" class="lg:col-span-2" />
+                <x-form.select name="question" label="Question" :options="$questions->mapWithKeys(fn ($question) => [$question => $question])->all()" :value="$filters['question'] ?? null" placeholder="All Questions" class="min-w-0" />
             </div>
             <div class="flex justify-end gap-2">
                 @if ($isFiltered)

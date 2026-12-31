@@ -42,9 +42,9 @@
                 <x-form.select name="segment" label="Member Status" :options="\App\Support\ClientFilter::SEGMENTS" :value="$filter->get('segment')" placeholder="All" />
                 <x-form.select name="age_band" label="Members by Age" :options="EnquiryOptions::for('age_band')" :value="$filter->get('age_band')" placeholder="All Ages" />
                 <x-form.select name="level" label="Members by Level" :options="\App\Support\Demographics::LEVELS" :value="$filter->get('level')" placeholder="All Levels" />
-                <fieldset class="flex flex-col gap-1.5">
+                <fieldset class="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
                     <legend class="mb-1.5 text-sm font-medium text-slate-700">Birth Date</legend>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
                         <label for="from" class="sr-only">From</label>
                         <input id="from" type="date" name="from" value="{{ $filter->from()->toDateString() }}" class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
                         <span class="text-xs text-slate-400">to</span>
