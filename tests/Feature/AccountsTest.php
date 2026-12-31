@@ -170,6 +170,14 @@ test('staff menu and operation permissions are enforced separately', function ()
     $this->post(route('gym.accounts.subscriptions.transaction', $this->subscription), accountOperation('payment', ['amount' => 100, 'payment_mode' => 'CH']))->assertForbidden();
     $this->get(route('gym.accounts.vendors.index'))->assertForbidden();
 });
+test('register export buttons show only to those allowed to export', function (): void {
+    $this->get(route('gym.accounts.registers.index', 'subscriptions-register'))->assertSee('Export to CSV')->assertSee('Print / PDF');
+
+    $staff = gymStaff($this->gym, [$this->branch]);
+    StaffAccessControl::factory()->for($this->gym)->create(['permissions' => ['receptionist' => ['csv.transfer_register']], 'menu_access' => ['receptionist' => ['Subscriptions Register', 'Transfer Register']]]);
+    $this->actingAs($staff)->get(route('gym.accounts.registers.index', 'subscriptions-register'))->assertOk()->assertDontSee('Export to CSV')->assertDontSee('Print / PDF');
+    $this->get(route('gym.accounts.registers.index', 'transfer-register'))->assertOk()->assertSee('Export to CSV')->assertSee('Print / PDF');
+});
 test('cross gym subscription writes and reads cannot escape branch scope', function (): void {
     $foreign = Subscription::factory()->create();
     $this->get(route('gym.accounts.subscriptions.show', $foreign))->assertNotFound();

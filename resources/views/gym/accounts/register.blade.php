@@ -26,13 +26,16 @@
             @if($register === 'expired-membership-register')
                 <a href="{{ route('gym.accounts.registers.index', 'expired-session-register') }}" class="{{ $button }}">Expired Session Register</a>
             @endif
-            @if($definition['csv'])
+            @php($canExport = app(\App\Support\StaffAccess::class)->canExportRegister($register))
+            @if($definition['csv'] && $canExport)
                 <a href="{{ route('gym.accounts.registers.index', ['register' => $register, ...request()->query(), 'export' => 'csv']) }}" class="{{ $button }}">Export to CSV</a>
                 @if($register === 'recorded-session-register')
                     <a href="{{ route('gym.accounts.registers.index', ['register' => $register, ...request()->query(), 'export' => 'incentives']) }}" class="{{ $button }}">Export Incentives CSV</a>
                 @endif
             @endif
-            <a href="{{ route('gym.accounts.registers.index', ['register' => $register, ...request()->query(), 'export' => 'print']) }}" target="_blank" rel="noopener" class="{{ $button }}">Print / PDF</a>
+            @if($canExport)
+                <a href="{{ route('gym.accounts.registers.index', ['register' => $register, ...request()->query(), 'export' => 'print']) }}" target="_blank" rel="noopener" class="{{ $button }}">Print / PDF</a>
+            @endif
         </div>
     </x-slot:header>
 

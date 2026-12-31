@@ -75,6 +75,14 @@ class StaffAccess
         return in_array($permission, $this->permissionsFor($this->request->user()?->staffProfile?->employee_type ?? ''), true);
     }
 
+    /**
+     * Whether the signed-in user may print or export an account register: the owner always, staff with its CSV permission.
+     */
+    public function canExportRegister(string $register): bool
+    {
+        return ! $this->isStaff() || $this->has('csv.'.str_replace('-', '_', $register));
+    }
+
     /** @param array<string, mixed> $parameters */
     public function allows(string $name, array $parameters = [], ?string $bulkAction = null): bool
     {
@@ -105,7 +113,7 @@ class StaffAccess
                 $title = AccountOptions::REGISTERS[$register]['title'] ?? '';
                 $export = $this->request->query('export');
 
-                return $this->menuAllowed($title) && (! $export || $this->has('csv.'.str_replace('-', '_', $register)));
+                return $this->menuAllowed($title) && (! $export || $this->canExportRegister($register));
             }
             if ($area === 'payroll') {
                 return $this->has('payroll.'.match ($action) {

@@ -25,12 +25,12 @@
         </form>
 
         @if(request()->filled('report') && ! $errors->any())
-            <a class="mt-6 inline-flex rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500" href="{{ route('gym.accounts.registers.index', ['register' => $targets[request('report')], ...$range, 'export' => 'csv']) }}">Generate Report</a>
+            @if (app(\App\Support\StaffAccess::class)->canExportRegister($targets[request('report')]))<a class="mt-6 inline-flex rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500" href="{{ route('gym.accounts.registers.index', ['register' => $targets[request('report')], ...$range, 'export' => 'csv']) }}">Generate Report</a>@endif
         @endif
 
         <div class="mt-6 flex flex-col gap-2 border-t border-slate-100 pt-5 text-sm">
-            <a class="font-medium text-indigo-600 hover:underline" target="_blank" rel="noopener" href="{{ route('gym.accounts.registers.index', ['register' => 'receipt-register', ...$range, 'export' => 'print']) }}">Click Here to Generate a Collection report in PDF</a>
-            <a class="font-medium text-indigo-600 hover:underline" target="_blank" rel="noopener" href="{{ route('gym.accounts.registers.index', ['register' => 'subscriptions-register', ...$range, 'export' => 'print']) }}">Click Here to Generate a Sales report in PDF</a>
+            @if (app(\App\Support\StaffAccess::class)->canExportRegister('receipt-register'))<a class="font-medium text-indigo-600 hover:underline" target="_blank" rel="noopener" href="{{ route('gym.accounts.registers.index', ['register' => 'receipt-register', ...$range, 'export' => 'print']) }}">Click Here to Generate a Collection report in PDF</a>@endif
+            @if (app(\App\Support\StaffAccess::class)->canExportRegister('subscriptions-register'))<a class="font-medium text-indigo-600 hover:underline" target="_blank" rel="noopener" href="{{ route('gym.accounts.registers.index', ['register' => 'subscriptions-register', ...$range, 'export' => 'print']) }}">Click Here to Generate a Sales report in PDF</a>@endif
         </div>
         <p class="mt-5 text-xs font-medium text-slate-500">Download upto 3 months data at one go.</p>
     </section>
