@@ -75,7 +75,7 @@ test('the add enquiry form offers the gym team and every option list', function 
         ->assertSee(['Exterior Sign', 'Just Dial', 'Tenant'])
         ->assertSee(['Not Interested - Joined Another Gym', 'Unpitched', 'In Person'])
         ->assertSee(['Demo Scheduled Waiting For Final Confirmation', 'House Wife'])
-        ->assertSee(['Save', 'Save &amp; Close'], false);
+        ->assertSee('>Save</button>', false);
 });
 
 test('an enquiry is saved with its first follow up', function () {
@@ -121,10 +121,12 @@ test('an enquiry is saved with its first follow up', function () {
         ->comment->toBe('Demo Scheduled');
 });
 
-test('save keeps the form open for the next enquiry', function () {
+test('the add enquiry form has a single Save button', function () {
     $this->actingAs($this->owner)
-        ->post(route('gym.enquiries.store'), validEnquiry(['action' => 'save']))
-        ->assertRedirect(route('gym.enquiries.create'));
+        ->get(route('gym.enquiries.create'))
+        ->assertOk()
+        ->assertSee('>Save</button>', false)
+        ->assertDontSee(['Save &amp; Close', 'name="action"'], false);
 });
 
 test('required fields are validated', function () {

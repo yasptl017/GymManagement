@@ -64,10 +64,9 @@ test('a quick member is saved as a new enquiry dated today', function () {
             'guardian_relation' => 'Father',
             'enquiry_date' => '2020-01-01',
             'aadhaar_number' => '234567890123',
-            'action' => 'save',
         ]))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('gym.members.quick-create'));
+        ->assertRedirect(route('gym.enquiries.index', ['search' => '9123456780']));
 
     expect(Enquiry::sole())
         ->customer_name->toBe('Riya Patel')

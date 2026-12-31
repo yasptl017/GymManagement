@@ -111,11 +111,7 @@ class StaffController extends Controller
 
         $message = "{$member->name} added as a staff account.";
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.staff.index')->with('status', $message);
-        }
-
-        return redirect()->route('gym.staff.create')->with('status', $message.' You can add the next staff account.');
+        return redirect()->route('gym.staff.index')->with('status', $message);
     }
 
     /**

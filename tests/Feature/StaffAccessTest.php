@@ -31,8 +31,7 @@ test('the owner saves each roles permissions and report menus', function () {
     $this->actingAs($this->owner)->put(route('gym.staff.access.update'), [
         'permissions' => ['manager' => ['staff.add', 'staff.view'], 'receptionist' => ['enquiries.view']],
         'menu_access' => ['manager' => ['Collection Report']],
-        'action' => 'save_and_close',
-    ])->assertSessionHasNoErrors()->assertRedirect(route('gym.staff.index'));
+    ])->assertSessionHasNoErrors()->assertRedirect(route('gym.staff.access.edit'));
 
     $control = StaffAccessControl::where('gym_id', $this->gym->id)->sole();
     expect($control->permissions)->toBe(['manager' => ['staff.add', 'staff.view'], 'receptionist' => ['enquiries.view']]);

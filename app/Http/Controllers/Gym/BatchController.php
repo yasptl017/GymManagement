@@ -88,11 +88,7 @@ class BatchController extends Controller
 
         $this->save($batch, $request);
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.classes.batches.index')->with('status', "{$batch->name} batch saved.");
-        }
-
-        return redirect()->route('gym.classes.batches.create')->with('status', "{$batch->name} batch saved. You can add the next one.");
+        return redirect()->route('gym.classes.batches.index')->with('status', "{$batch->name} batch saved.");
     }
 
     /**

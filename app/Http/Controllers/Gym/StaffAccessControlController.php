@@ -32,10 +32,6 @@ class StaffAccessControlController extends Controller
             'menu_access' => array_map('array_values', $request->validated('menu_access') ?? []),
         ])->save();
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.staff.index')->with('status', 'Staff access control saved.');
-        }
-
         return redirect()->route('gym.staff.access.edit')->with('status', 'Staff access control saved.');
     }
 }

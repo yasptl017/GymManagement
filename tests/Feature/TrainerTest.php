@@ -110,7 +110,7 @@ test('the add trainer form shows the trainer fields', function () {
         ->assertSeeInOrder(['Working Days', 'Shift 1', 'Shift 2', 'Shift 3', 'Monday', 'Sunday'])
         ->assertSeeInOrder(['Trainer Services', 'Weight Training', 'Personal Training / Nutrition'])
         ->assertSeeInOrder(['Trainer Profile Picture', 'Trainer Coach App Settings', 'Allow Workout in Coach App', 'Assign Subscription', 'Create All Batches'])
-        ->assertSeeInOrder(['Trainer Address', 'Address Line 1', 'City', 'State', 'Country', 'Pincode', 'Save', 'Save &amp; Close'], false)
+        ->assertSeeInOrder(['Trainer Address', 'Address Line 1', 'City', 'State', 'Country', 'Pincode', '>Save</button>'], false)
         ->assertSee('value="+91"', false)
         ->assertSee('value="India"', false)
         ->assertSee('data-implies="permissions[view_programs]"', false);
@@ -121,8 +121,8 @@ test('a trainer is saved with a login, their details and a private photo', funct
 
     $this->actingAs($this->owner)
         ->post(route('gym.trainers.store'), trainerForm(['photo' => UploadedFile::fake()->image('shubh.png')]))
-        ->assertRedirect(route('gym.trainers.create'))
-        ->assertSessionHas('status', 'Shubh Raval added as a trainer. You can add the next trainer.');
+        ->assertRedirect(route('gym.trainers.index'))
+        ->assertSessionHas('status', 'Shubh Raval added as a trainer.');
 
     $trainer = User::query()->where('email', 'shubh.raval@example.com')->sole();
 
@@ -491,7 +491,7 @@ test('the edit form is filled in with the trainer\'s details', function () {
         ->assertSee('value="10"', false)
         ->assertSee('name="shifts[wednesday][0][from]"'."\n".'                                                value="06:00"', false)
         ->assertSee('Leave blank to keep the current password.')
-        ->assertSee('Save changes')
+        ->assertSee('>Save</button>', false)
         ->assertDontSee('Save &amp; Close', false);
 });
 

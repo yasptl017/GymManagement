@@ -77,11 +77,7 @@ class ProgramController extends Controller
         $program->created_by = $request->user()->id;
         $this->save($program, $request);
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.classes.programs.index')->with('status', "{$program->name} program saved.");
-        }
-
-        return redirect()->route('gym.classes.programs.create')->with('status', "{$program->name} program saved. You can add the next one.");
+        return redirect()->route('gym.classes.programs.index')->with('status', "{$program->name} program saved.");
     }
 
     /**

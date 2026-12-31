@@ -121,11 +121,7 @@ class TrainerController extends Controller
 
         $message = "{$trainer->name} added as a trainer.";
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.trainers.index')->with('status', $message);
-        }
-
-        return redirect()->route('gym.trainers.create')->with('status', $message.' You can add the next trainer.');
+        return redirect()->route('gym.trainers.index')->with('status', $message);
     }
 
     /**

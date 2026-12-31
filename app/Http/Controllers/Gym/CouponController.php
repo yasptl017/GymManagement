@@ -65,11 +65,7 @@ class CouponController extends Controller
 
         $message = "Coupon {$coupon->code} saved.";
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.coupons.index')->with('status', $message);
-        }
-
-        return redirect()->route('gym.coupons.create')->with('status', $message.' You can add the next coupon.');
+        return redirect()->route('gym.coupons.index')->with('status', $message);
     }
 
     /**

@@ -89,10 +89,12 @@ test('a new member is saved as a new enquiry with a first follow up', function (
         ->next_followup_date->isToday()->toBeTrue();
 });
 
-test('save keeps the form open for the next member', function () {
+test('the add member form has a single Save button', function () {
     $this->actingAs($this->owner)
-        ->post(route('gym.members.store'), memberForm(['action' => 'save']))
-        ->assertRedirect(route('gym.members.create'));
+        ->get(route('gym.members.create'))
+        ->assertOk()
+        ->assertSee('>Save</button>', false)
+        ->assertDontSee(['Save &amp; Close', 'name="action"'], false);
 });
 
 test('the member form validates its fields', function (array $overrides, string $error) {

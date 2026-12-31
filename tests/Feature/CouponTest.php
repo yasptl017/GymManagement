@@ -101,10 +101,12 @@ test('a coupon is saved for the gym with its code in capitals', function () {
     expect($coupon->expires_on->toDateString())->toBe('2027-01-31');
 });
 
-test('save keeps the form open for the next coupon', function () {
+test('the add coupon form has a single Save button', function () {
     $this->actingAs($this->owner)
-        ->post(route('gym.coupons.store'), couponForm(['action' => 'save']))
-        ->assertRedirect(route('gym.coupons.create'));
+        ->get(route('gym.coupons.create'))
+        ->assertOk()
+        ->assertSee('>Save</button>', false)
+        ->assertDontSee(['Save &amp; Close', 'name="action"'], false);
 });
 
 test('an installment coupon saves its installment plan without a discount', function () {

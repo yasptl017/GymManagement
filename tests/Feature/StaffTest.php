@@ -78,9 +78,12 @@ test('the owner adds a staff account who can sign in', function () {
     $this->assertAuthenticatedAs($member);
 });
 
-test('saving without closing returns to the add form', function () {
-    $this->actingAs($this->owner)->post(route('gym.staff.store'), [...staffForm(), 'action' => 'save'])
-        ->assertRedirect(route('gym.staff.create'));
+test('the add staff form has a single Save button', function () {
+    $this->actingAs($this->owner)
+        ->get(route('gym.staff.create'))
+        ->assertOk()
+        ->assertSee('>Save</button>', false)
+        ->assertDontSee(['Save &amp; Close', 'name="action"'], false);
 });
 
 test('a staff account needs its required details', function () {

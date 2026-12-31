@@ -85,10 +85,12 @@ test('a membership plan is saved for the gym', function () {
         ->appointment_type->toBe('once_a_week');
 });
 
-test('save keeps the form open for the next plan', function () {
+test('the add membership plan form has a single Save button', function () {
     $this->actingAs($this->owner)
-        ->post(route('gym.membership-plans.store'), planForm(['action' => 'save']))
-        ->assertRedirect(route('gym.membership-plans.create'));
+        ->get(route('gym.membership-plans.create'))
+        ->assertOk()
+        ->assertSee('>Save</button>', false)
+        ->assertDontSee(['Save &amp; Close', 'name="action"'], false);
 });
 
 test('a personal training plan keeps its trainers and sessions', function () {

@@ -116,13 +116,8 @@ class EnquiryController extends Controller
             return $enquiry;
         });
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.enquiries.index')
-                ->with('status', "Enquiry for {$enquiry->customer_name} saved.");
-        }
-
-        return redirect()->route('gym.enquiries.create')
-            ->with('status', "Enquiry for {$enquiry->customer_name} saved. You can add the next one.");
+        return redirect()->route('gym.enquiries.index')
+            ->with('status', "Enquiry for {$enquiry->customer_name} saved.");
     }
 
     /**

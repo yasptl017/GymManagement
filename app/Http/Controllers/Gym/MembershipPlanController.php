@@ -105,11 +105,7 @@ class MembershipPlanController extends Controller
 
         $message = "{$plan->name} membership plan saved.";
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.membership-plans.index')->with('status', $message);
-        }
-
-        return redirect()->route('gym.membership-plans.create')->with('status', $message.' You can add the next plan.');
+        return redirect()->route('gym.membership-plans.index')->with('status', $message);
     }
 
     /**

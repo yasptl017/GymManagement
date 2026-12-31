@@ -126,7 +126,7 @@ class MemberController extends Controller
      */
     public function store(StoreMemberRequest $request): RedirectResponse
     {
-        return $this->save($request, 'gym.members.create');
+        return $this->save($request);
     }
 
     /**
@@ -134,16 +134,14 @@ class MemberController extends Controller
      */
     public function quickStore(StoreQuickMemberRequest $request): RedirectResponse
     {
-        return $this->save($request, 'gym.members.quick-create');
+        return $this->save($request);
     }
 
     /**
      * Save a new member. Without a membership they are kept as a new enquiry, with a first
      * follow-up for their client rep so they show up on the follow-up dashboard.
-     *
-     * @param  string  $formRoute  Where "Save" returns to for the next member.
      */
-    private function save(StoreMemberRequest $request, string $formRoute): RedirectResponse
+    private function save(StoreMemberRequest $request): RedirectResponse
     {
         $member = DB::transaction(function () use ($request): Enquiry {
             $member = new Enquiry($request->memberAttributes());
@@ -169,11 +167,7 @@ class MemberController extends Controller
 
         $message = "{$member->customer_name} added as a new enquiry until a membership is assigned.";
 
-        if ($request->input('action') === 'save_and_close') {
-            return redirect()->route('gym.enquiries.index', ['search' => $member->mobile ?? $member->customer_name])->with('status', $message);
-        }
-
-        return redirect()->route($formRoute)->with('status', $message.' You can add the next member.');
+        return redirect()->route('gym.enquiries.index', ['search' => $member->mobile ?? $member->customer_name])->with('status', $message);
     }
 
     /**
