@@ -204,6 +204,7 @@ class SmsController extends Controller
         return view('gym.messaging.history', [
             'channel' => 'sms', 'kind' => $kind, 'stats' => MessageCenter::stats($gym, 'sms', 30), 'days' => 30,
             'logs' => MessageCenter::history($gym, 'sms', [...$filters, 'batches' => $kind])->with('client')->latest('id')->paginate(25)->withQueryString(),
+            'statusCounts' => MessageCenter::statusCounts($gym, 'sms', [...$filters, 'batches' => $kind]),
             'sources' => MessageCenter::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'sms'))->distinct()->orderBy('source')->pluck('source')->all(),
         ]);
     }

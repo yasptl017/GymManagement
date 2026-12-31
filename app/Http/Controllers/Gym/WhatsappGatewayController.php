@@ -188,6 +188,7 @@ class WhatsappGatewayController extends Controller
         return view('gym.messaging.history', [
             'channel' => 'whatsapp', 'kind' => 'all', 'stats' => MessageCenter::stats($gym, 'whatsapp', 7), 'days' => 7,
             'logs' => MessageCenter::history($gym, 'whatsapp', $filters)->with(['client', 'device'])->latest('id')->paginate(25)->withQueryString(),
+            'statusCounts' => MessageCenter::statusCounts($gym, 'whatsapp', $filters),
             'sources' => MessageCenter::visibleLogs(MessageLog::query()->where('gym_id', $gym->id)->where('channel', 'whatsapp'))->distinct()->orderBy('source')->pluck('source')->all(),
         ]);
     }

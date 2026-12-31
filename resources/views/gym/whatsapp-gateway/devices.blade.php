@@ -35,8 +35,10 @@
             <div class="rounded-xl border border-slate-200 bg-white p-5">
                 @if ($onHosting)
                     <p class="text-sm text-slate-500">Waiting to be sent</p><p class="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{{ $waiting }}</p>
+                    <a href="{{ route('gym.whatsapp-gateway.history', ['status' => 'QUEUED']) }}" class="mt-1 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-500">See queued and failed messages</a>
                 @else
                     <p class="text-sm text-slate-500">How sending works</p><p class="mt-1 text-sm text-slate-600">Each message goes from the least used connected phone. When every phone is full, messages wait until {{ SendLoggedMessage::HELD_SEND_HOUR }}:00 AM tomorrow.</p>
+                    <a href="{{ route('gym.whatsapp-gateway.history', ['status' => 'QUEUED']) }}" class="mt-1 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-500">See queued and failed messages</a>
                 @endif
             </div>
         </div>

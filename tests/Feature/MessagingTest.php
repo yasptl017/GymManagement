@@ -152,6 +152,23 @@ test('the history counts today\'s messages and resends only failed ones of the g
     Queue::assertPushed(SendLoggedMessage::class, 2);
 });
 
+test('the whatsapp history has a tab for queued, sent and failed messages with their counts', function () {
+    $whatsapp = ['channel' => 'whatsapp', 'provider' => 'ultramsg', 'credits' => 0];
+    MessageLog::factory()->for($this->gym)->count(2)->create([...$whatsapp, 'status' => 'QUEUED', 'recipient' => '919000000001']);
+    MessageLog::factory()->for($this->gym)->create([...$whatsapp, 'status' => 'SENT', 'recipient' => '919000000002']);
+    MessageLog::factory()->for($this->gym)->failed()->create([...$whatsapp, 'recipient' => '919000000003', 'error' => 'This number is not on WhatsApp.']);
+    MessageLog::factory()->failed()->create([...$whatsapp, 'recipient' => '919000000009']);
+
+    $this->actingAs($this->owner)->get(route('gym.whatsapp-gateway.history'))->assertOk()
+        ->assertViewHas('statusCounts', ['all' => 4, 'QUEUED' => 2, 'SENT' => 1, 'FAILED' => 1])
+        ->assertSee(route('gym.whatsapp-gateway.history', ['status' => 'FAILED']), false);
+
+    $this->get(route('gym.whatsapp-gateway.history', ['status' => 'FAILED']))->assertOk()
+        ->assertSee(['919000000003', 'This number is not on WhatsApp.'])
+        ->assertDontSee(['919000000001', '919000000002', '919000000009'])
+        ->assertViewHas('statusCounts', fn (array $counts): bool => $counts['all'] === 4);
+});
+
 test('the QR manager shows the linked phone and serves the QR without the token', function () {
     $this->actingAs($this->owner)->put(route('gym.whatsapp-gateway.credentials'), ['instance_id' => 'instance777', 'token' => 'secrettoken99'])->assertSessionHasNoErrors();
     Http::fake([

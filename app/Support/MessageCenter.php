@@ -291,6 +291,21 @@ class MessageCenter
     }
 
     /**
+     * How many of the gym's messages of one channel are queued, sent and failed, with the history page's other
+     * filters applied, for its status tabs.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, int> every status key plus 'all'
+     */
+    public static function statusCounts(Gym $gym, string $channel, array $filters): array
+    {
+        $rows = self::history($gym, $channel, [...$filters, 'status' => null])->reorder()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $counts = collect(self::STATUSES)->map(fn (string $label, string $status): int => (int) ($rows[$status] ?? 0))->all();
+
+        return ['all' => array_sum($counts), ...$counts];
+    }
+
+    /**
      * A gym's messages of one channel with the history page's filters.
      *
      * @param  array<string, mixed>  $filters

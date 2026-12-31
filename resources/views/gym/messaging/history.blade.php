@@ -8,7 +8,7 @@
 @endphp
 <x-layouts.admin :title="$title" :panel="\App\Support\AdminPanel::Gym">
     <x-slot:header>
-        <div><h1 class="text-2xl font-semibold tracking-tight text-slate-900">{{ $title }}</h1><p class="mt-1 text-sm text-slate-500">Queued messages are sent in the background; failed ones can be resent.</p></div>
+        <div><h1 class="text-2xl font-semibold tracking-tight text-slate-900">{{ $title }}</h1><p class="mt-1 text-sm text-slate-500">Queued messages are waiting to go out; failed ones show why under their status and can be resent.</p></div>
         @unless ($sms)<a href="{{ route('gym.whatsapp-gateway.manager') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Rescan QR</a>@endunless
     </x-slot:header>
     @include('gym.fitness-center.partials.errors')
@@ -22,11 +22,21 @@
             @if (request('batch'))<input type="hidden" name="batch" value="{{ request('batch') }}">@endif
             <x-form.input name="search" label="Search" :value="request('search')" placeholder="Mobile or name" />
             <x-form.select name="source" label="Source" :options="collect($sources)->mapWithKeys(fn (string $source): array => [$source => MessageCenter::SOURCES[$source] ?? $source])->all()" :value="request('source')" placeholder="All Sources" />
-            <x-form.select name="status" label="Delivery Status" :options="MessageCenter::STATUSES" :value="request('status')" placeholder="All Statuses" />
+            @if (request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
             <x-form.input name="from" label="From" type="date" :value="request('from')" />
             <x-form.input name="to" label="To" type="date" :value="request('to')" />
             <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Filter</button>
         </form>
+        <nav class="flex flex-wrap gap-2 border-t border-slate-200 px-4 py-3" aria-label="Delivery status">
+            @foreach (['' => 'All', ...MessageCenter::STATUSES] as $status => $label)
+                @php($isCurrent = (string) request('status') === $status)
+                <a href="{{ request()->fullUrlWithQuery(['status' => $status === '' ? null : $status, 'page' => null]) }}" @if ($isCurrent) aria-current="page" @endif @class([
+                    'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium',
+                    'border-indigo-500 bg-indigo-50 text-indigo-700' => $isCurrent,
+                    'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' => ! $isCurrent,
+                ])>{{ $label }} <span @class(['rounded-full px-2 py-0.5 text-xs tabular-nums', $status === '' ? 'bg-slate-100 text-slate-700' : $badge($status)])>{{ $statusCounts[$status === '' ? 'all' : $status] }}</span></a>
+            @endforeach
+        </nav>
         <form id="resend-form" method="POST" action="{{ $resend }}" class="flex flex-wrap items-center gap-2 border-t border-slate-200 px-4 py-3">
             @csrf
             <span data-selected-count class="text-sm text-slate-500">0 selected</span>

@@ -174,11 +174,11 @@ class AdminPanel
                     ['label' => 'WhatsApp API', 'url' => route('gym.notifications.whatsapp-api.edit'), 'active' => request()->routeIs('gym.notifications.whatsapp-api.*')],
                     ['label' => 'WhatsApp Campaigns', 'url' => route('gym.catalog.index', 'whatsapp-campaigns'), 'active' => request()->routeIs('gym.catalog.*') && request()->route('kind') === 'whatsapp-campaigns'],
                     ['label' => 'WhatsApp (Third Party)', 'children' => [
+                        ['label' => 'Messages: Sent, Queued & Failed', 'url' => route('gym.whatsapp-gateway.history'), 'active' => request()->routeIs('gym.whatsapp-gateway.history')],
                         ['label' => 'Free WhatsApp Phones', 'url' => route('gym.whatsapp-gateway.devices.index'), 'active' => request()->routeIs('gym.whatsapp-gateway.devices.*')],
                         ['label' => 'QR Manager', 'url' => route('gym.whatsapp-gateway.manager'), 'active' => request()->routeIs('gym.whatsapp-gateway.manager')],
                         ['label' => 'WhatsApp Settings', 'url' => route('gym.whatsapp-gateway.settings'), 'active' => request()->routeIs('gym.whatsapp-gateway.settings')],
                         ['label' => 'Extended WhatsApp', 'url' => route('gym.whatsapp-gateway.bulk'), 'active' => request()->routeIs('gym.whatsapp-gateway.bulk')],
-                        ['label' => 'Messages History', 'url' => route('gym.whatsapp-gateway.history'), 'active' => request()->routeIs('gym.whatsapp-gateway.history')],
                     ]],
                     ['label' => 'SMS', 'children' => [
                         ['label' => 'Balance & Recharge', 'url' => route('gym.sms.balance'), 'active' => request()->routeIs('gym.sms.balance')],
