@@ -12,6 +12,21 @@
     </x-slot:header>
     @include('gym.fitness-center.partials.errors')
 
+    @php($schedulerCron = \App\Support\Scheduler::cronCommand())
+    <section @class(['rounded-xl border p-5', 'border-emerald-200 bg-emerald-50' => $schedulerRunning && $queueConfigured, 'border-rose-200 bg-rose-50' => ! ($schedulerRunning && $queueConfigured)]) id="scheduler">
+        <h2 class="font-semibold text-slate-900">Background jobs (required for SMS, WhatsApp, email and automatic messages)</h2>
+        @unless ($queueConfigured)
+            <p class="mt-2 text-sm font-medium text-rose-700" role="alert">QUEUE_CONNECTION in the .env file is set to "{{ config('queue.default') }}", which does not exist, so sending messages fails. Change it to <code>QUEUE_CONNECTION=database</code> and run <code>php artisan config:cache</code>.</p>
+        @endunless
+        <p @class(['mt-2 text-sm', 'text-emerald-700' => $schedulerRunning, 'text-rose-700' => ! $schedulerRunning])>{{ $schedulerLastRun ? 'The scheduler last ran '.$schedulerLastRun->diffForHumans().'.' : 'The scheduler has not run yet.' }}@unless ($schedulerRunning) Add the cron job below.@endunless</p>
+        <p class="mt-3 text-sm text-slate-700">In hPanel › Advanced › Cron Jobs, add a <strong>Custom</strong> job that runs <strong>every minute</strong>:</p>
+        <span class="mt-2 flex items-start gap-2">
+            <code class="{{ $codeClass }} min-w-0 flex-1">{{ $schedulerCron }}</code>
+            <button type="button" data-copy="{{ $schedulerCron }}" class="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"><span data-copy-label>Copy</span></button>
+        </span>
+        <p class="mt-1 text-xs text-slate-500">It sends queued SMS, UltraMsg WhatsApp and email every minute, the automatic messages every hour and syncs the biometric devices every night.</p>
+    </section>
+
     <div class="grid gap-4 sm:grid-cols-3">
         <div class="rounded-xl border border-slate-200 bg-white p-5">
             <p class="text-sm text-slate-500">Sending from</p>
@@ -66,7 +81,7 @@ npm ci --omit=dev</code>
                     <code class="{{ $codeClass }} min-w-0 flex-1">{{ $cronCommand }}</code>
                     <button type="button" data-copy="{{ $cronCommand }}" class="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"><span data-copy-label>Copy</span></button>
                 </span>
-                <span class="mt-1 block text-xs text-slate-500">Keep your existing schedule:run and queue:work cron jobs as well. If your Node.js or PHP is elsewhere, change the two paths.</span>
+                <span class="mt-1 block text-xs text-slate-500">This is a second cron job, next to the background jobs one at the top of this page. If your Node.js or PHP is elsewhere, change the two paths.</span>
             </li>
             <li>Choose <strong>This hosting</strong> above and save. Within a minute the box at the top shows when the worker last ran.</li>
             <li>Gyms can now open Notifications › WhatsApp (Third Party) › <strong>Free WhatsApp Phones</strong> to link their phones.</li>

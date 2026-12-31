@@ -8,8 +8,11 @@ use App\Models\MessagingAccount;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\WhatsappDevice;
+use App\Support\Scheduler;
 use App\Support\WhatsappHostingWorker;
 use App\Support\WhatsappServer;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -74,6 +77,32 @@ test('the super admin switches free WhatsApp to send from this hosting and sees 
     expect(WhatsappServer::mode())->toBe(WhatsappServer::MODE_HOSTING)->and(WhatsappServer::available())->toBeTrue()->and(WhatsappServer::configured())->toBeNull();
     $this->get(route('admin.whatsapp-server.edit'))->assertOk()->assertSee(base_path().'/whatsapp-worker/worker.mjs --php=/usr/bin/php', false)->assertSee('The worker has not run yet.');
     Http::assertNothingSent();
+});
+
+test('the super admin sees whether background jobs run and the scheduler cron job to add', function () {
+    $this->actingAs(User::factory()->superAdmin()->create());
+
+    $this->get(route('admin.whatsapp-server.edit'))->assertOk()
+        ->assertSee('cd '.base_path().' &amp;&amp; /usr/bin/php artisan schedule:run', false)
+        ->assertSee('The scheduler has not run yet.')
+        ->assertDontSee('QUEUE_CONNECTION in the .env file');
+
+    Scheduler::beat();
+    config(['queue.default' => 'file']);
+
+    $this->get(route('admin.whatsapp-server.edit'))->assertOk()
+        ->assertSee('The scheduler last ran')
+        ->assertSee('QUEUE_CONNECTION in the .env file is set to "file"', false);
+});
+
+test('every scheduler run works through the queued messages and records that it ran', function () {
+    $events = collect(app(Schedule::class)->events());
+
+    expect($events->contains(fn (Event $event): bool => str_contains((string) $event->command, 'queue:work --stop-when-empty') && $event->expression === '* * * * *'))->toBeTrue();
+
+    $events->firstWhere('description', 'scheduler-heartbeat')->run(app());
+
+    expect(Scheduler::running())->toBeTrue();
 });
 
 test('the sending mode must be one of the two choices', function () {

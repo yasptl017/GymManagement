@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\MessagingAccount;
 use App\Models\WhatsappDevice;
+use App\Support\Scheduler;
 use App\Support\WhatsappHostingWorker;
 use App\Support\WhatsappServer;
 use Illuminate\Http\Client\ConnectionException;
@@ -28,6 +29,9 @@ class WhatsappServerController extends Controller
             'lastRun' => WhatsappHostingWorker::lastRun(),
             'workerRunning' => WhatsappHostingWorker::running(),
             'basePath' => base_path(),
+            'schedulerLastRun' => Scheduler::lastRun(),
+            'schedulerRunning' => Scheduler::running(),
+            'queueConfigured' => Scheduler::queueConfigured(),
         ]);
     }
 
