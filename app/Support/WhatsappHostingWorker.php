@@ -8,6 +8,7 @@ use App\Models\WhatsappDevice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * The Laravel side of the WhatsApp worker that runs on this hosting (whatsapp-worker/worker.mjs, started by cron
@@ -27,6 +28,9 @@ class WhatsappHostingWorker
 
     /** Queued messages older than this are failed rather than sent late (yesterday's birthday wish, for example). */
     public const int MAX_WAIT_HOURS = 48;
+
+    /** The private disk a message's file is saved on for the worker to send. */
+    public const string DOCUMENT_DISK = 'local';
 
     /** A worker that has not asked for work for this long is reported as not running. */
     public const int STALE_MINUTES = 10;
@@ -72,9 +76,10 @@ class WhatsappHostingWorker
     }
 
     /**
-     * Pick up the oldest waiting message the phone may send, so no other run sends it too.
+     * Pick up the oldest waiting message the phone may send, so no other run sends it too. A message that carries a
+     * file (a receipt PDF) comes with the file saved where the worker can read it.
      *
-     * @return array{log_id: int, phone: string, body: string}|null
+     * @return array{log_id: int, phone: string, body: string, document?: array{path: string, filename: string, mimetype: string}}|null
      */
     public static function next(WhatsappDevice $device): ?array
     {
@@ -85,8 +90,14 @@ class WhatsappHostingWorker
             $claimed = self::claimable($device->account)->whereKey($id)->update(['claimed_at' => now(), 'whatsapp_device_id' => $device->id]);
             if ($claimed === 1) {
                 $log = MessageLog::query()->findOrFail($id);
+                $message = ['log_id' => $log->id, 'phone' => $log->recipient, 'body' => (string) $log->body];
+                $document = SubscriptionReceipt::documentFor($log->payload);
+                if ($document !== null) {
+                    Storage::disk(self::DOCUMENT_DISK)->put(self::documentPath($log), $document['contents']);
+                    $message['document'] = ['path' => Storage::disk(self::DOCUMENT_DISK)->path(self::documentPath($log)), 'filename' => $document['filename'], 'mimetype' => 'application/pdf'];
+                }
 
-                return ['log_id' => $log->id, 'phone' => $log->recipient, 'body' => (string) $log->body];
+                return $message;
             }
         }
 
@@ -97,11 +108,21 @@ class WhatsappHostingWorker
     {
         $log->forceFill(['status' => 'SENT', 'claimed_at' => null, 'whatsapp_device_id' => $device->id, 'provider_message_id' => $messageId, 'error' => null])->save();
         $device->recordSent();
+        Storage::disk(self::DOCUMENT_DISK)->delete(self::documentPath($log));
     }
 
     public static function failed(WhatsappDevice $device, MessageLog $log, string $error): void
     {
         $log->forceFill(['status' => 'FAILED', 'claimed_at' => null, 'whatsapp_device_id' => $device->id, 'error' => mb_substr($error, 0, 500)])->save();
+        Storage::disk(self::DOCUMENT_DISK)->delete(self::documentPath($log));
+    }
+
+    /**
+     * Where a message's file waits for the worker while it is being sent.
+     */
+    public static function documentPath(MessageLog $log): string
+    {
+        return 'whatsapp-documents/'.$log->id.'.pdf';
     }
 
     /**

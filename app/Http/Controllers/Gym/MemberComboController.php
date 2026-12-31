@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Gym;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendSubscriptionReceipt;
 use App\Models\AccountReceipt;
 use App\Models\ComboOffer;
 use App\Models\Enquiry;
@@ -47,7 +48,8 @@ class MemberComboController extends Controller
             return back()->withErrors(['received_amount' => 'The amount received cannot be more than the combo total of '.number_format($total, 2).'.']);
         }
 
-        $count = DB::transaction(function () use ($combo, $member, $data, $received, $request): int {
+        $subscriptionIds = [];
+        $count = DB::transaction(function () use ($combo, $member, $data, $received, $request, &$subscriptionIds): int {
             $start = Carbon::parse($data['start_date']);
             $hadMembership = $member->subscriptions()->exists();
             $remaining = $received;
@@ -74,6 +76,7 @@ class MemberComboController extends Controller
                 $subscription->created_by = $request->user()->id;
                 $subscription->account_data = ['combo_offer_id' => $combo->id, 'combo_offer' => $combo->name];
                 $subscription->save();
+                $subscriptionIds[] = $subscription->id;
 
                 if ($paid > 0) {
                     $subscription->load(['member.clientRep', 'member.assignedTrainer', 'membershipPlan']);
@@ -91,6 +94,10 @@ class MemberComboController extends Controller
 
             return $combo->membershipPlans->count();
         });
+
+        foreach ($subscriptionIds as $subscriptionId) {
+            SendSubscriptionReceipt::dispatchAfterResponse($subscriptionId, $request->user()->id);
+        }
 
         return redirect()->route('gym.members.show', [$member, 'tab' => 'subscriptions'])
             ->with('status', "{$combo->name} assigned: {$count} ".str('subscription')->plural($count).' added.');

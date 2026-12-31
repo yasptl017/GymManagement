@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\Gym;
 use App\Models\MessageLog;
 use App\Models\MessagingAccount;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Models\WhatsappDevice;
 use App\Support\WhatsappHostingWorker;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -188,6 +190,24 @@ test('two phones never get the same message and each counts what it sent', funct
     expect($older->fresh())->toMatchArray(['status' => 'SENT', 'whatsapp_device_id' => $first->id, 'provider_message_id' => 'WA123', 'claimed_at' => null])
         ->and($first->fresh()->sentToday())->toBe(1)
         ->and($second->fresh()->sentToday())->toBe(0);
+});
+
+test('a receipt message reaches the worker with its pdf saved, which is removed once sent', function () {
+    Storage::fake('local');
+    sendFromHosting();
+    $device = hostingPhone(hostingAccount($this->gym));
+    $subscription = Subscription::factory()->create(['branch_id' => Branch::factory()->for($this->gym)->create()->id]);
+    $log = waitingWhatsapp($this->gym, ['payload' => ['document' => ['type' => 'subscription-receipt', 'subscription_id' => $subscription->id]]]);
+
+    $message = worker('next', ['device' => $device->id])['message'];
+
+    $path = WhatsappHostingWorker::documentPath($log);
+    expect($message['document'])->toBe(['path' => Storage::disk('local')->path($path), 'filename' => 'Receipt-'.$subscription->invoice_number.'.pdf', 'mimetype' => 'application/pdf'])
+        ->and(Storage::disk('local')->get($path))->toStartWith('%PDF');
+
+    worker('sent', ['device' => $device->id, 'log' => $log->id]);
+
+    Storage::disk('local')->assertMissing($path);
 });
 
 test('a phone that reached its daily limit gets no more messages', function () {

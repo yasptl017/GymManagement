@@ -8,6 +8,7 @@ use App\Models\WhatsappDevice;
 use App\Support\AutomaticMessages;
 use App\Support\MessageCenter;
 use App\Support\Msg91Sms;
+use App\Support\SubscriptionReceipt;
 use App\Support\UltraMsgWhatsapp;
 use App\Support\WhatsappServer;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -57,7 +58,10 @@ class SendLoggedMessage implements ShouldQueue
 
                 return;
             }
-            $response = (new UltraMsgWhatsapp($account))->sendText($log->recipient, (string) $log->body);
+            $document = SubscriptionReceipt::documentFor($log->payload);
+            $response = $document === null
+                ? (new UltraMsgWhatsapp($account))->sendText($log->recipient, (string) $log->body)
+                : (new UltraMsgWhatsapp($account))->sendDocument($log->recipient, $document['filename'], $document['contents'], (string) $log->body);
             $sent = UltraMsgWhatsapp::sent($response);
             $log->update($sent ? ['status' => 'SENT', 'provider_message_id' => (string) $response->json('id'), 'error' => null] : ['status' => 'FAILED', 'error' => mb_substr(UltraMsgWhatsapp::errorMessage($response), 0, 500)]);
         } catch (ConnectionException) {
@@ -82,6 +86,7 @@ class SendLoggedMessage implements ShouldQueue
 
             return;
         }
+        $document = SubscriptionReceipt::documentFor($log->payload);
         $tried = [];
         while (($device = WhatsappDevice::availableFor($account, $tried)->first()) !== null) {
             $tried[] = $device->id;
@@ -92,7 +97,9 @@ class SendLoggedMessage implements ShouldQueue
                     continue;
                 }
             }
-            $response = $server->sendText($device, $log->recipient, (string) $log->body);
+            $response = $document === null
+                ? $server->sendText($device, $log->recipient, (string) $log->body)
+                : $server->sendDocument($device, $log->recipient, $document['filename'], $document['contents'], (string) $log->body);
             if (WhatsappServer::ok($response)) {
                 $device->recordSent();
                 $log->update(['status' => 'SENT', 'whatsapp_device_id' => $device->id, 'provider_message_id' => (string) $response->json('data.Id'), 'error' => null]);

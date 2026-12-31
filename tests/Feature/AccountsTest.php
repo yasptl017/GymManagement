@@ -248,7 +248,7 @@ test('receipt and invoice print views show the saved values and stay within the 
     $this->post(route('gym.accounts.subscriptions.transaction', $this->subscription), accountOperation('payment', ['amount' => 750, 'payment_mode' => 'UPI']))->assertSessionHasNoErrors();
     $receipt = AccountReceipt::sole();
     $this->get(route('gym.accounts.receipts.print', $receipt))->assertOk()->assertSee('REC-'.str_pad((string) $receipt->id, 6, '0', STR_PAD_LEFT))->assertSee('750.00')->assertSee('UPI')->assertSee('1,250.00');
-    $this->get(route('gym.accounts.subscriptions.invoice', $this->subscription))->assertOk()->assertSee($this->subscription->invoice_number)->assertSee('2,000.00');
+    $this->get(route('gym.accounts.subscriptions.invoice', $this->subscription))->assertOk()->assertSee($this->subscription->invoice_number)->assertSee('Rs. 2000.00')->assertSee('Rs. 750.00')->assertSee('Download PDF');
     $this->get(route('gym.accounts.registers.index', 'receipt-register'))->assertOk()->assertSee('Print Receipt')->assertSee('Balance Amount : 1,250.00');
     $foreign = AccountReceipt::factory()->create();
     $this->get(route('gym.accounts.receipts.print', $foreign))->assertNotFound();

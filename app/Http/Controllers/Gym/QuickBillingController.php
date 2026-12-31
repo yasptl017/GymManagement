@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Gym;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\StoreQuickBillingRequest;
+use App\Jobs\SendSubscriptionReceipt;
 use App\Models\AccountReceipt;
 use App\Models\Batch;
 use App\Models\Enquiry;
@@ -136,6 +137,8 @@ class QuickBillingController extends Controller
 
             return $subscription;
         });
+
+        SendSubscriptionReceipt::dispatchAfterResponse($subscription->id, $request->user()->id);
 
         return redirect()
             ->route('gym.accounts.subscriptions.show', $subscription)

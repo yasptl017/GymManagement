@@ -6,6 +6,7 @@ use App\Models\Enquiry;
 use App\Models\Gym;
 use App\Models\MessageLog;
 use App\Models\MessagingAccount;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Models\WhatsappDevice;
 use App\Support\WhatsappServer;
@@ -168,6 +169,22 @@ test('a message goes from the least used phone that still has room today', funct
         ->and($busy->fresh()->sentToday())->toBe(30)
         ->and($full->fresh()->sentToday())->toBe(50);
     Http::assertSent(fn (HttpRequest $request): bool => $request->hasHeader('token', $quiet->token) && $request['Phone'] === '919876543210' && $request['Body'] === 'Your plan ends tomorrow.');
+});
+
+test('a receipt message goes from a phone as a pdf document with the message as caption', function () {
+    freeWhatsappServer();
+    $device = WhatsappDevice::factory()->for(ownPhonesAccount($this->gym), 'account')->create();
+    $subscription = Subscription::factory()->create(['branch_id' => Branch::factory()->for($this->gym)->create()->id]);
+    Http::fake(['wa.example.test/chat/send/document' => Http::response(['code' => 200, 'data' => ['Id' => 'DOC1'], 'success' => true])]);
+    $log = queuedWhatsapp($this->gym);
+    $log->update(['payload' => ['document' => ['type' => 'subscription-receipt', 'subscription_id' => $subscription->id]]]);
+
+    (new SendLoggedMessage($log))->handle();
+
+    expect($log->fresh())->toMatchArray(['status' => 'SENT', 'whatsapp_device_id' => $device->id, 'provider_message_id' => 'DOC1']);
+    Http::assertSent(fn (HttpRequest $request): bool => $request['Phone'] === '919876543210' && $request['Caption'] === 'Your plan ends tomorrow.'
+        && $request['FileName'] === 'Receipt-'.$subscription->invoice_number.'.pdf'
+        && str_starts_with(base64_decode(str_replace('data:application/octet-stream;base64,', '', $request['Document'])), '%PDF'));
 });
 
 test('a phone used yesterday starts the day with its full limit', function () {

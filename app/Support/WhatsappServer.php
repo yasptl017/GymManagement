@@ -118,6 +118,17 @@ class WhatsappServer
     }
 
     /**
+     * Send a file, such as a receipt PDF, with the message as its caption.
+     */
+    public function sendDocument(WhatsappDevice $device, string $to, string $filename, string $contents, string $caption): Response
+    {
+        return $this->device($device)->post('chat/send/document', [
+            'Phone' => WhatsappCloudApi::normalizePhone($to), 'FileName' => $filename, 'Caption' => $caption,
+            'Document' => 'data:application/octet-stream;base64,'.base64_encode($contents),
+        ]);
+    }
+
+    /**
      * Whether the server accepted the request: it answers {"code": 200, "success": true, "data": ...}.
      */
     public static function ok(Response $response): bool

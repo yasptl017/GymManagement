@@ -258,7 +258,10 @@ async function send(task, settings) {
                 await artisan('failed', { device: task.id, log: message.log_id, error: 'This number is not on WhatsApp.' });
                 continue;
             }
-            const result = await phone.socket.sendMessage(found.jid, { text: message.body });
+            const content = message.document
+                ? { document: { url: message.document.path }, mimetype: message.document.mimetype, fileName: message.document.filename, caption: message.body }
+                : { text: message.body };
+            const result = await phone.socket.sendMessage(found.jid, content);
             await artisan('sent', { device: task.id, log: message.log_id, 'message-id': result?.key?.id ?? '' });
             sent += 1;
         } catch (error) {

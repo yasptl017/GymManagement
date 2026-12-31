@@ -14,6 +14,7 @@
         'Add Rules' => route('gym.fitness-center.announcements.index', 'rules'),
         'Feedback' => route('gym.fitness-center.feedback.index'),
         'Settings' => route('gym.fitness-center.settings.edit', ['page' => 'settings', 'branch_id' => $branch->id]),
+        'Receipt Logo & Photo' => route('gym.fitness-center.centers.show', $branch).'#receipt',
     ];
     $detail = fn (?string $value): string => filled($value) ? $value : 'N.A.';
 @endphp
@@ -127,7 +128,39 @@
                     <p>Support: {{ $detail(collect([$profile['support_email'] ?? null, $profile['support_mobile'] ?? null])->filter()->implode(', ')) }}</p>
                 </div>
             </section>
-            @if (auth()->user()->hasRole(\App\Enums\UserRole::GymOwner))
+            @php($isGymOwner = auth()->user()->hasRole(\App\Enums\UserRole::GymOwner))
+            @php($fileClass = 'w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-indigo-600')
+            <section class="rounded-xl border border-slate-200 bg-white p-5" id="receipt">
+                <h2 class="text-base font-semibold text-slate-900">Receipt Logo &amp; Photo</h2>
+                <p class="mt-1 text-sm text-slate-500">Printed on the receipt PDF members get on WhatsApp and email.</p>
+                <form method="POST" action="{{ route('gym.fitness-center.centers.receipt.update', $branch) }}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-5">
+                    @csrf
+                    @method('PUT')
+                    @foreach (array_filter([
+                        'gym_logo' => $isGymOwner ? ['label' => 'Gym Logo', 'hint' => 'Used on every branch\'s receipts. PNG or JPG, up to 2 MB.', 'path' => $branch->gym->logo_path, 'image' => 'gym-logo', 'remove' => 'remove_gym_logo', 'preview' => 'h-16 w-auto max-w-full object-contain'] : null,
+                        'logo' => ['label' => 'This Branch\'s Logo (Optional)', 'hint' => 'Only if this branch uses a different logo from the gym logo.', 'path' => $branch->logo_path, 'image' => 'logo', 'remove' => 'remove_logo', 'preview' => 'h-16 w-auto max-w-full object-contain'],
+                        'photo' => ['label' => 'Fitness Center Photo', 'hint' => 'Shown as a wide banner under the receipt header. A wide landscape photo works best; it is cropped to 4:1 from the middle. Up to 8 MB.', 'path' => $branch->photo_path, 'image' => 'photo', 'remove' => 'remove_photo', 'preview' => 'aspect-[4/1] w-full rounded-lg object-cover'],
+                    ]) as $field => $picture)
+                        <div class="flex flex-col gap-2">
+                            <label for="{{ $field }}" class="text-sm font-medium text-slate-700">{{ $picture['label'] }}</label>
+                            @if ($picture['path'])
+                                <img src="{{ route('gym.fitness-center.centers.receipt.image', [$branch, $picture['image']]) }}" alt="{{ $picture['label'] }}" class="{{ $picture['preview'] }} border border-slate-200 bg-slate-50 p-1">
+                                <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="{{ $picture['remove'] }}" value="1" class="size-4 rounded border-slate-300 accent-indigo-600"> Remove</label>
+                            @endif
+                            <input id="{{ $field }}" type="file" name="{{ $field }}" accept="image/png,image/jpeg" class="{{ $fileClass }}">
+                            <p class="text-xs text-slate-500">{{ $picture['hint'] }}</p>
+                            <x-form.error :name="$field" />
+                        </div>
+                    @endforeach
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="hidden" name="auto_send_receipt" value="0">
+                        <input type="checkbox" name="auto_send_receipt" value="1" @checked(\App\Support\SubscriptionReceipt::sendsAutomatically($branch)) class="mt-0.5 size-4 rounded border-slate-300 accent-indigo-600">
+                        <span><span class="font-medium">Send the receipt automatically</span><span class="block text-slate-500">On a new membership, a renewal and every payment, the receipt PDF goes to the member's WhatsApp (when a WhatsApp number is linked) and email (when they have one).</span></span>
+                    </label>
+                    <div><button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Save</button></div>
+                </form>
+            </section>
+            @if ($isGymOwner)
                 @php($checkboxClass = 'size-4 rounded border-slate-300 accent-indigo-600')
                 <section class="rounded-xl border border-slate-200 bg-white p-5" id="branch-login">
                     <h2 class="text-base font-semibold text-slate-900">Branch Login</h2>

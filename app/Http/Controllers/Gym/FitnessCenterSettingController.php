@@ -7,12 +7,12 @@ use App\Http\Requests\Gym\SaveFitnessCenterSettingRequest;
 use App\Models\BiometricDevice;
 use App\Models\FitnessCenterSetting;
 use App\Support\BranchContext;
+use App\Support\BranchMailer;
 use App\Support\FitnessCenterOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -71,25 +71,14 @@ class FitnessCenterSettingController extends Controller
             'test_email' => ['required', 'email', 'max:255'],
         ]);
         $branch = $context->gymOrFail()->branches()->findOrFail($data['branch_id']);
-        $record = FitnessCenterSetting::query()->where('branch_id', $branch->id)->first();
-        $settings = $record?->settings['email-manager'] ?? [];
-        if (empty($settings['hostname']) || empty($settings['username']) || ! $record?->smtp_password) {
+        $smtp = BranchMailer::smtp($branch);
+        if ($smtp === null) {
             throw ValidationException::withMessages(['test_email' => 'Save the SMTP hostname, sender email and password before sending a test.']);
         }
 
         try {
-            $mailer = Mail::build([
-                'transport' => 'smtp',
-                'scheme' => ($settings['security'] ?? 'tls') === 'ssl' ? 'smtps' : 'smtp',
-                'host' => $settings['hostname'],
-                'port' => $settings['port'] ?? 587,
-                'username' => $settings['username'],
-                'password' => $record->smtp_password,
-                'timeout' => 10,
-                'require_tls' => true,
-            ]);
-            $mailer->raw('Your fitness center email configuration is working.', function (Message $message) use ($settings, $data): void {
-                $message->from($settings['username'], $settings['sender_name'] ?? null)
+            BranchMailer::build($smtp)->raw('Your fitness center email configuration is working.', function (Message $message) use ($smtp, $data): void {
+                $message->from($smtp['username'], $smtp['sender_name'])
                     ->to($data['test_email'])->subject('Fitness Center Email Test');
             });
         } catch (TransportExceptionInterface) {

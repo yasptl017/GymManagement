@@ -10,7 +10,7 @@
         <tr><td>Paid Amount</td><td>{{ number_format((float) $subscription->paid_amount, 2) }}</td></tr>
         <tr><td>Balance Amount</td><td>{{ $subscription->balance }}</td></tr>
     </table>
-    <p><a href="{{ $invoiceUrl }}">View or print your receipt</a></p>
+    <p>Your receipt is attached as a PDF. You can also <a href="{{ $invoiceUrl }}">view it online</a>.</p>
     <p>Feel free to contact us in case of any queries.</p>
 </body>
 </html>

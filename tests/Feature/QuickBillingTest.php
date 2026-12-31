@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\SendSubscriptionReceipt;
 use App\Models\AccountReceipt;
 use App\Models\Batch;
 use App\Models\Branch;
@@ -9,6 +10,7 @@ use App\Models\MembershipPlan;
 use App\Models\StaffAccessControl;
 use App\Models\Subscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 
 uses(RefreshDatabase::class);
 
@@ -40,6 +42,14 @@ function quickBillingForm(array $overrides = []): array
         ...$overrides,
     ];
 }
+
+test('a new or renewed bill sends the member their receipt once the page is answered', function () {
+    Bus::fake([SendSubscriptionReceipt::class]);
+
+    $this->actingAs($this->owner)->post(route('gym.billing.store'), quickBillingForm())->assertSessionHasNoErrors();
+
+    Bus::assertDispatchedAfterResponse(SendSubscriptionReceipt::class, fn (SendSubscriptionReceipt $job): bool => $job->subscriptionId === Subscription::sole()->id && $job->senderId === $this->owner->id);
+});
 
 test('the quick billing form preselects the client passed in the link', function () {
     $this->actingAs($this->owner)

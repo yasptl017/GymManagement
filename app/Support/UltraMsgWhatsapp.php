@@ -51,6 +51,17 @@ class UltraMsgWhatsapp
     }
 
     /**
+     * Send a file, such as a receipt PDF, with the message as its caption.
+     */
+    public function sendDocument(string $to, string $filename, string $contents, string $caption): Response
+    {
+        return $this->request()->asForm()->post('messages/document', [
+            'token' => $this->account->credential('token'), 'to' => WhatsappCloudApi::normalizePhone($to),
+            'filename' => $filename, 'document' => base64_encode($contents), 'caption' => $caption,
+        ]);
+    }
+
+    /**
      * Whether a send was accepted: UltraMsg answers {"sent": "true", "id": ...}.
      */
     public static function sent(Response $response): bool

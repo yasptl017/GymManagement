@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Jobs\SendSubscriptionReceipt;
 use App\Models\AccountReceipt;
 use App\Models\AppNotification;
 use App\Models\BiometricCommand;
@@ -19,6 +20,7 @@ use App\Models\TrainerProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -121,12 +123,14 @@ test('assigning a combo offer adds a subscription per plan and pays them in orde
     $trial = MembershipPlan::factory()->for($this->gym)->create(['name' => '15 DAY', 'price' => 1000, 'tenure' => 15, 'tenure_unit' => 'day']);
     $combo = ComboOffer::factory()->for($this->gym)->create(['name' => 'Starter Combo']);
     $combo->membershipPlans()->attach([$monthly->id, $trial->id]);
+    Bus::fake([SendSubscriptionReceipt::class]);
 
     $this->actingAs($this->owner)
         ->post(route('gym.members.combo.store', $this->member), ['combo_offer_id' => $combo->id, 'start_date' => '2026-12-24', 'received_amount' => 2500, 'payment_mode' => 'CH'])
         ->assertRedirect(route('gym.members.show', [$this->member, 'tab' => 'subscriptions']));
 
     $subscriptions = Subscription::query()->orderBy('id')->get();
+    Bus::assertDispatchedAfterResponseTimes(SendSubscriptionReceipt::class, 2);
     expect($subscriptions)->toHaveCount(2)
         ->and($subscriptions[0]->only(['plan_name', 'paid_amount', 'payment_status']))->toBe(['plan_name' => '1 MONTH', 'paid_amount' => '2000.00', 'payment_status' => 'paid'])
         ->and($subscriptions[0]->end_date->toDateString())->toBe('2027-01-23')

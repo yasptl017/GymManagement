@@ -82,6 +82,7 @@ use App\Http\Controllers\Gym\ProgramAttendanceController;
 use App\Http\Controllers\Gym\ProgramController;
 use App\Http\Controllers\Gym\QrCodeController;
 use App\Http\Controllers\Gym\QuickBillingController;
+use App\Http\Controllers\Gym\ReceiptBrandingController;
 use App\Http\Controllers\Gym\SalesAnalysisController;
 use App\Http\Controllers\Gym\SmsController;
 use App\Http\Controllers\Gym\StaffAccessControlController;
@@ -137,6 +138,7 @@ Route::prefix('c/{branch:public_code}')->name('site.')->group(function () {
 });
 
 Route::get('/invoices/{subscription}', [AccountRegisterController::class, 'sharedInvoice'])->middleware(['signed', 'throttle:60,1'])->name('invoices.shared');
+Route::get('/invoices/{subscription}/pdf', [AccountRegisterController::class, 'sharedReceiptPdf'])->middleware(['signed', 'throttle:30,1'])->name('invoices.shared-pdf');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -216,6 +218,7 @@ Route::middleware('auth')->group(function () {
             Route::put('/receipts/{receipt}', [AccountRegisterController::class, 'editReceipt'])->name('receipts.update');
             Route::get('/receipts/{receipt}/print', [AccountRegisterController::class, 'receipt'])->name('receipts.print');
             Route::get('/subscriptions/{subscription}/invoice', [AccountRegisterController::class, 'invoice'])->name('subscriptions.invoice');
+            Route::get('/subscriptions/{subscription}/receipt.pdf', [AccountRegisterController::class, 'receiptPdf'])->name('subscriptions.receipt-pdf');
         });
         Route::prefix('app-settings')->name('app-settings.')->group(function () {
             Route::get('/settings/{page}', [AppSettingController::class, 'edit'])->name('settings.edit');
@@ -243,6 +246,8 @@ Route::middleware('auth')->group(function () {
             Route::resource('centers', FitnessCenterController::class)->except('destroy');
             Route::post('/centers/{center}/login', [BranchLoginController::class, 'store'])->middleware('throttle:10,1')->name('centers.login.store');
             Route::put('/centers/{center}/login', [BranchLoginController::class, 'update'])->middleware('throttle:10,1')->name('centers.login.update');
+            Route::put('/centers/{center}/receipt', [ReceiptBrandingController::class, 'update'])->name('centers.receipt.update');
+            Route::get('/centers/{center}/receipt/{image}', [ReceiptBrandingController::class, 'image'])->whereIn('image', ['gym-logo', 'logo', 'photo'])->name('centers.receipt.image');
             Route::get('/settings/{page}', [FitnessCenterSettingController::class, 'edit'])->name('settings.edit');
             Route::put('/settings/{page}', [FitnessCenterSettingController::class, 'update'])->name('settings.update');
             Route::post('/email/test', [FitnessCenterSettingController::class, 'testEmail'])->middleware('throttle:5,1')->name('email.test');

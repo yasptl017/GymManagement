@@ -6,7 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gym\AccountFilterRequest;
 use App\Http\Requests\Gym\AccountTransactionRequest;
-use App\Mail\SubscriptionReceiptMail;
+use App\Jobs\SendSubscriptionReceipt;
 use App\Models\AccountEvent;
 use App\Models\AccountReceipt;
 use App\Models\AccountSession;
@@ -22,13 +22,14 @@ use App\Support\Csv;
 use App\Support\MembershipPlanOptions;
 use App\Support\MessageCenter;
 use App\Support\StaffAccess;
+use App\Support\SubscriptionReceipt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -161,13 +162,23 @@ class AccountRegisterController extends Controller
     }
 
     /**
-     * A printable invoice, as See Invoice opens on the reference panel.
+     * The receipt as a web page, as See Invoice opens, with buttons to print it or download the PDF.
      */
     public function invoice(Subscription $subscription, BranchContext $context): View
     {
-        $subscription = (new AccountRegisters([], $context))->subscriptions()->with(['member', 'branch', 'creator'])->findOrFail($subscription->id);
+        $subscription = (new AccountRegisters([], $context))->subscriptions()->findOrFail($subscription->id);
 
-        return view('gym.accounts.invoice', ['subscription' => $subscription, 'receipts' => AccountReceipt::query()->where('subscription_id', $subscription->id)->whereNull('voided_at')->orderBy('paid_on')->get()]);
+        return view('pdf.subscription-receipt', [...SubscriptionReceipt::data($subscription), 'pdfUrl' => route('gym.accounts.subscriptions.receipt-pdf', $subscription)]);
+    }
+
+    /**
+     * Download the receipt PDF, the same file members get on email and WhatsApp.
+     */
+    public function receiptPdf(Subscription $subscription, BranchContext $context): Response
+    {
+        $subscription = (new AccountRegisters([], $context))->subscriptions()->findOrFail($subscription->id);
+
+        return self::pdfResponse($subscription);
     }
 
     public function show(Subscription $subscription, BranchContext $context): View
@@ -178,7 +189,7 @@ class AccountRegisterController extends Controller
         $shareUrl = self::sharedInvoiceUrl($s);
         $whatsappUrl = $s->member->mobile ? 'https://wa.me/'.preg_replace('/\D+/', '', $s->member->country_code.$s->member->mobile).'?text='.rawurlencode(self::receiptMessage($s, $shareUrl)) : null;
 
-        return view('gym.accounts.subscription', ['subscription' => $s, 'billReps' => $billReps, 'whatsappUrl' => $whatsappUrl, 'smsReady' => MessageCenter::smsConfigured($context->gymOrFail()), 'whatsappReady' => MessageCenter::whatsappConnected($context->gymOrFail()), 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->availableIn($context->gymOrFail()->membershipPlans(), collect([$s->branch_id]))->active()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->with('creator')->orderByDesc('paid_on')->get()]);
+        return view('gym.accounts.subscription', ['subscription' => $s, 'billReps' => $billReps, 'whatsappUrl' => $whatsappUrl, 'smsReady' => MessageCenter::smsConfigured($context->gymOrFail()), 'whatsappReady' => SubscriptionReceipt::whatsappReady($s), 'members' => (new AccountRegisters([], $context))->members()->where('branch_id', $s->branch_id)->orderBy('customer_first_name')->get(), 'plans' => $context->availableIn($context->gymOrFail()->membershipPlans(), collect([$s->branch_id]))->active()->orderBy('name')->get(), 'trainers' => $context->gymOrFail()->staff()->whereHas('trainerProfile', fn ($q) => $q->where('branch_id', $s->branch_id))->get(), 'sessions' => $s->accountSessions()->whereNull('deleted_at')->with('trainer')->orderByDesc('recorded_at')->get(), 'receipts' => AccountReceipt::query()->where('subscription_id', $s->id)->with('creator')->orderByDesc('paid_on')->get()]);
     }
 
     public function transaction(AccountTransactionRequest $request, Subscription $subscription, BranchContext $context, AccountTransactions $transactions): RedirectResponse
@@ -186,6 +197,9 @@ class AccountRegisterController extends Controller
         $permission = AccountOptions::operationPermission($request->validated('operation'));
         abort_if(app(StaffAccess::class)->isStaff() && ! app(StaffAccess::class)->has($permission), 403);
         $transactions->apply($subscription, $request->validated(), $context);
+        if ($request->validated('operation') === 'payment') {
+            SendSubscriptionReceipt::dispatchAfterResponse($subscription->id, $request->user()->id);
+        }
 
         return back()->with('status', 'Account updated.');
     }
@@ -343,7 +357,7 @@ class AccountRegisterController extends Controller
     }
 
     /**
-     * Send the receipt link to the member by email, WhatsApp or SMS.
+     * Send the receipt to the member: the PDF by email or WhatsApp, or a link to it by SMS.
      */
     public function share(Request $request, Subscription $subscription, BranchContext $context): RedirectResponse
     {
@@ -356,30 +370,31 @@ class AccountRegisterController extends Controller
         $url = self::sharedInvoiceUrl($s);
 
         if ($data['channel'] === 'email') {
-            if (blank($s->member->customer_email)) {
-                return back()->withErrors(['channel' => 'Add the client\'s email address before emailing the receipt.']);
-            }
-            Mail::to($s->member->customer_email)->send(new SubscriptionReceiptMail($s, $url));
+            $problem = SubscriptionReceipt::email($s);
 
-            return back()->with('status', 'Receipt emailed to '.$s->member->customer_email.'.');
+            return $problem === null
+                ? back()->with('status', 'Receipt PDF emailed to '.$s->member->customer_email.'.')
+                : back()->withErrors(['channel' => $problem]);
+        }
+        if ($data['channel'] === 'whatsapp') {
+            $problem = SubscriptionReceipt::whatsapp($s, $request->user(), 'MANUAL');
+
+            return $problem === null
+                ? back()->with('status', 'WhatsApp receipt PDF queued.')
+                : back()->withErrors(['channel' => $problem]);
         }
 
         $recipients = MessageCenter::clientRecipients(collect([$s->member]));
         if ($recipients->isEmpty()) {
             return back()->withErrors(['channel' => 'This client has no valid mobile number.']);
         }
-        if ($data['channel'] === 'whatsapp' && ! MessageCenter::whatsappConnected($gym)) {
-            return back()->withErrors(['channel' => 'Link a WhatsApp number in the QR Manager, or use Send Whatsapp to open the chat yourself.']);
-        }
-        if ($data['channel'] === 'sms' && ! MessageCenter::smsConfigured($gym)) {
+        if (! MessageCenter::smsConfigured($gym)) {
             return back()->withErrors(['channel' => 'Save your MSG91 settings before sending SMS.']);
         }
         $message = self::receiptMessage($s, $url);
-        $data['channel'] === 'sms'
-            ? MessageCenter::queue($gym, 'sms', 'MANUAL', $recipients, $message, ['template_id' => $data['template_id'], 'variables' => ['name' => $s->member->customer_name, 'plan' => $s->plan_name, 'amount' => $s->total_price, 'link' => $url]], $request->user())
-            : MessageCenter::queue($gym, 'whatsapp', 'MANUAL', $recipients, $message, [], $request->user());
+        MessageCenter::queue($gym, 'sms', 'MANUAL', $recipients, $message, ['template_id' => $data['template_id'], 'variables' => ['name' => $s->member->customer_name, 'plan' => $s->plan_name, 'amount' => $s->total_price, 'link' => $url]], $request->user());
 
-        return back()->with('status', ($data['channel'] === 'sms' ? 'SMS' : 'WhatsApp').' receipt queued.');
+        return back()->with('status', 'SMS receipt queued.');
     }
 
     /**
@@ -389,7 +404,26 @@ class AccountRegisterController extends Controller
     {
         abort_if($subscription->archived_at !== null, 404);
 
-        return view('gym.accounts.invoice', ['subscription' => $subscription->load(['member', 'branch', 'creator']), 'receipts' => AccountReceipt::query()->where('subscription_id', $subscription->id)->whereNull('voided_at')->orderBy('paid_on')->get()]);
+        return view('pdf.subscription-receipt', [...SubscriptionReceipt::data($subscription), 'pdfUrl' => URL::signedRoute('invoices.shared-pdf', $subscription)]);
+    }
+
+    /**
+     * The receipt PDF behind a shared receipt link; the signature is the only access check.
+     */
+    public function sharedReceiptPdf(Subscription $subscription): Response
+    {
+        abort_if($subscription->archived_at !== null, 404);
+
+        return self::pdfResponse($subscription);
+    }
+
+    private static function pdfResponse(Subscription $subscription): Response
+    {
+        return response(SubscriptionReceipt::pdf($subscription), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.SubscriptionReceipt::filename($subscription).'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**
